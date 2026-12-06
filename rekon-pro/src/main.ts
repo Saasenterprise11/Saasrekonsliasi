@@ -5,13 +5,13 @@ import {
   importPhotoFile, importVoucherFile, loadDemoData, resetData, saveNote, toast,
 } from "./state";
 import { exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
-import { dataView, drawerView, homeView, shell, tableView, toastView } from "./ui/views";
+import { dataView, drawerView, homeView, shell, skeletonView, tableView, toastView } from "./ui/views";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel);
 
 function mount() {
   document.body.innerHTML = `<div id="app"></div><div id="scrim" class="fixed inset-0 z-40 bg-black/40" data-act="close"></div>
-    <aside id="drawer" class="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col bg-surface shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="drTitle" tabindex="-1"></aside><div id="toast"></div>`;
+    <aside id="drawer" class="fixed inset-x-0 bottom-0 top-10 z-50 flex flex-col rounded-t-2xl bg-surface md:inset-x-auto md:inset-y-0 md:right-0 md:top-0 md:w-[28rem] md:rounded-none" role="dialog" aria-modal="true" aria-labelledby="drTitle" tabindex="-1"></aside><div id="toast"></div>`;
 }
 
 function render() {
@@ -164,6 +164,7 @@ function bind() {
 
 async function boot() {
   mount();
+  const app = $("#app"); if (app) app.innerHTML = skeletonView();
   const engine = await loadEngine();
   initState(engine);
   setRenderer(render, renderToast);

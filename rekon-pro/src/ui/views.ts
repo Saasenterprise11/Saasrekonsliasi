@@ -108,7 +108,7 @@ export function dataView(): string {
       ${dz("ff", S.f.length > 0, "Rekap Foto", `${fmt(S.f.length)} baris foto dimuat`, "Pilih .xlsx / .csv (Nama Foto, Total Count)")}
     </div>
     <input id="fv" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-v"><input id="ff" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-f">
-    ${S.busy ? `<p class="mt-3 text-sm text-muted" role="status">Membaca file…</p>` : ""}
+    ${S.busy ? `<p class="mt-3 flex items-center gap-2 text-sm text-muted" role="status"><span class="spin"></span>Membaca file…</p>` : ""}
     <details class="mt-4 rounded-lg border border-line p-3"><summary class="cursor-pointer text-sm font-medium">Atau tempel dari Google Sheet</summary>
       <p class="mt-2 text-xs text-muted">Salin kolom A:C sheet REKAP (Nama Foto, Total Count, Tanggal Foto).</p>
       <textarea id="paste" rows="4" class="inp my-2 block h-auto w-full py-2 font-mono text-xs" placeholder="Tempel di sini"></textarea>
@@ -294,4 +294,9 @@ export function drawerView(): string {
 export function toastView(): string {
   const t = S.toast;
   return t ? `<div class="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit max-w-[90vw] rounded-md px-4 py-2.5 text-[13px] font-medium shadow-lg md:bottom-4 ${t.kind === "ok" ? "bg-ink text-bg" : "bg-st-no text-white"}" role="status">${esc(t.msg)}</div>` : "";
+}
+
+export function skeletonView(): string {
+  const b = (c: string) => `<div class="skel ${c}"></div>`;
+  return `<div class="mx-auto max-w-[1280px] px-4 py-5" role="status" aria-label="Memuat aplikasi">${b("mb-4 h-6 w-56")}<div class="mb-4 grid grid-cols-2 gap-px lg:grid-cols-4">${b("h-20")}${b("h-20")}${b("h-20")}${b("h-20")}</div>${b("h-64")}</div>`;
 }
