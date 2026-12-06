@@ -11,7 +11,7 @@
 - Situs `gh-pages` memakai mesin TypeScript. Publikasi manual: `npm run build`, push `dist/`.
 - GitHub Pages harus diaktifkan di Settings → Pages (branch `gh-pages`, root).
 - Tidak ada backend/auth/RLS: lihat "Target SaaS" di ARCHITECTURE.md.
-- CI: `.github/workflows/ci.yml` (jika ada di repo) menjalankan tsc, vitest, build, cargo test.
+- CI: belum aktif. Contoh workflow di `docs/ci.yml.example` (salin ke `.github/workflows/`; PAT butuh scope `workflow`).
 
 ## Langkah berikut (urutan)
 1. Pilih proyek Supabase; buat skema + RLS (migrasi) + tes kebijakan.
