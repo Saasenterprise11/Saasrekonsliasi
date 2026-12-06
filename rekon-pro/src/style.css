@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+/* Token tema → utilitas Tailwind (bg-surface, text-muted, bg-st-ok-bg, ...). */
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-hover: var(--hover);
+  --color-active: var(--active);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-brand: var(--brand);
+  --color-brand-600: var(--brand-600);
+  --color-brand-50: var(--brand-50);
+
+  --color-st-ok: var(--st-ok);       --color-st-ok-bg: var(--st-ok-bg);
+  --color-st-no: var(--st-no);       --color-st-no-bg: var(--st-no-bg);
+  --color-st-cl: var(--st-cl);       --color-st-cl-bg: var(--st-cl-bg);
+  --color-st-wl: var(--st-wl);       --color-st-wl-bg: var(--st-wl-bg);
+  --color-st-ocr: var(--st-ocr);     --color-st-ocr-bg: var(--st-ocr-bg);
+  --color-st-or: var(--st-or);       --color-st-or-bg: var(--st-or-bg);
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f9fafb; --hover: #f2f4f7; --active: #eaecf0;
+  --line: #e4e7ec; --line-strong: #d0d5dd;
+  --ink: #101828; --ink-2: #344054; --muted: #667085; --faint: #98a2b3;
+  --brand: #2e5bff; --brand-600: #1f47e0; --brand-50: #eef2ff;
+  --st-ok: #067647;  --st-ok-bg: #ecfdf3;
+  --st-no: #b42318;  --st-no-bg: #fef3f2;
+  --st-cl: #175cd3;  --st-cl-bg: #eff8ff;
+  --st-wl: #b54708;  --st-wl-bg: #fffaeb;
+  --st-ocr: #475467; --st-ocr-bg: #f2f4f7;
+  --st-or: #6941c6;  --st-or-bg: #f4f3ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0c111d; --surface: #101828; --surface-2: #161b26; --hover: #1d2939; --active: #263447;
+    --line: #1f2a37; --line-strong: #344054;
+    --ink: #f5f5f6; --ink-2: #cecfd2; --muted: #94969c; --faint: #667085;
+    --brand: #6a8bff; --brand-600: #8aa4ff; --brand-50: #1a2550;
+    --st-ok: #47cd89;  --st-ok-bg: #0a2e1f;
+    --st-no: #f97066;  --st-no-bg: #3a1411;
+    --st-cl: #53b1fd;  --st-cl-bg: #0f2a4a;
+    --st-wl: #fdb022;  --st-wl-bg: #3b2a0a;
+    --st-ocr: #94969c; --st-ocr-bg: #1f242f;
+    --st-or: #9b8afb;  --st-or-bg: #251a4a;
+  }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-bg font-sans text-ink antialiased; }
+  button { @apply cursor-pointer; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+}
+
+@layer components {
+  .num { font-variant-numeric: tabular-nums; }
+  .card { @apply rounded-xl border border-line bg-surface shadow-sm; }
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink-2 transition hover:bg-hover active:bg-active disabled:pointer-events-none disabled:opacity-40;
+  }
+  .btn-primary { @apply border-transparent bg-brand text-white hover:bg-brand-600 hover:text-white active:bg-brand-600; }
+  .btn-danger { @apply text-st-no; }
+  .btn-sm { @apply h-8 px-2.5 text-xs; }
+  .inp {
+    @apply h-9 rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-faint;
+  }
+  .badge { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium; }
+  .badge::before { content: ""; @apply size-1.5 rounded-full bg-current opacity-80; }
+  .seg { @apply inline-flex overflow-hidden rounded-lg border border-line bg-surface; }
+  .seg > button { @apply h-9 px-3 text-sm text-ink-2 hover:bg-hover; }
+  .seg > button.on { @apply bg-brand-50 font-semibold text-brand; }
+  th { @apply whitespace-nowrap border-b border-line bg-surface-2 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted; }
+  td { @apply border-b border-line px-3 py-2.5 align-top text-sm; }
+  tbody tr:last-child td { border-bottom: 0; }
+}
+
+#drawer { transform: translateX(100%); transition: transform 0.2s ease; }
+#drawer.on { transform: none; }
+#scrim { opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+#scrim.on { opacity: 1; pointer-events: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  #drawer, #scrim { transition: none; }
+}
