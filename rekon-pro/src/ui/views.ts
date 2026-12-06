@@ -2,7 +2,7 @@
 import type { Issue, Row, Status } from "../engine/types";
 import {
   GROUPS, ROLE_LABEL, STATUS_HELP, STATUS_KEYS, STATUS_LABEL, type Role,
-  groupShift, isDone, isLead, itemStats, kpis, qadRecap, tableRows,
+  groupShift, isDone, isLead, itemStats, kpis, qadRecap, tableRows, todayISO,
 } from "../domain";
 import { S } from "../state";
 import { dcls, esc, fD, fDT, fmt, icon, pctS, sgn, shortItem, type IconName } from "./format";
@@ -134,6 +134,10 @@ export function homeView(): string {
   let h = pageHead("Rekonsiliasi voucher",
     me.role === "shift" ? `Voucher Grup ${esc(me.group)}: qty WMS dibandingkan hasil counting foto.` : "Qty voucher WMS dibandingkan hasil counting foto.",
     `<a class="btn btn-primary" href="#/data">Import data</a>${menu}`);
+  if (me.role === "shift") {
+    const n = S.rows.filter((r) => r.gr === me.group && r.tgl === todayISO()).length;
+    h += `<div class="mb-3 flex gap-3 rounded-md border border-line bg-surface-2 p-3 text-[13px]" role="status"><div class="min-w-0"><b>Shift hari ini · ${fD(todayISO())} · Grup ${esc(me.group)}</b><div class="text-muted">${n ? `${fmt(n)} voucher hari ini. Data hari sebelumnya tidak ditampilkan.` : "Belum ada voucher hari ini. Tampilan terisi setelah data hari ini diimpor; data hari sebelumnya tidak ditampilkan."}</div></div></div>`;
+  }
 
   if (!ready) {
     return h + `<div class="card p-8 text-center text-[13px] text-muted"><b class="block text-sm text-ink">Data belum dimuat</b><span class="mt-1 block">Muat laporan voucher dan rekap foto di menu <a class="font-semibold text-brand" href="#/data">Data</a>.</span></div>`;
@@ -157,7 +161,7 @@ export function homeView(): string {
     ${kpi("Perlu tindak lanjut", `<span class="${K.followUp ? "text-st-no" : ""}">${fmt(K.followUp)}</span>`, `${fmt(K.checked)} sudah dicek`, "fu")}</div>`;
 
   // filter umum (berlaku untuk semua tab)
-  const base = S.v.filter((v) => me.role !== "shift" || v.gr === me.group);
+  const base = S.v.filter((v) => me.role !== "shift" || (v.gr === me.group && v.tgl === todayISO()));
   const ds = [...new Set(base.map((v) => v.tgl))].sort();
   const shs = [...new Set(base.map((v) => v.sh))].sort();
   const chips: [string, string][] = [];
@@ -167,7 +171,7 @@ export function homeView(): string {
   const anyFilter = chips.length > 0 || f.dt !== "all" || f.gr !== "all" || f.sh !== "all";
   const sel = "inp w-full sm:w-auto";
   h += `<div class="mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-    <select class="${sel} col-span-2 sm:col-span-1" data-chg="dt" aria-label="Tanggal"><option value="all">Semua tanggal</option>${ds.map((d) => `<option value="${esc(d)}"${d === f.dt ? " selected" : ""}>${fD(d)}</option>`).join("")}</select>
+    ${me.role === "shift" ? "" : `<select class="${sel} col-span-2 sm:col-span-1" data-chg="dt" aria-label="Tanggal"><option value="all">Semua tanggal</option>${ds.map((d) => `<option value="${esc(d)}"${d === f.dt ? " selected" : ""}>${fD(d)}</option>`).join("")}</select>`}
     ${isLead(me) ? `<select class="${sel}" data-chg="gr" aria-label="Grup"><option value="all">Semua grup</option>${GROUPS.map((g) => `<option value="${g}"${g === f.gr ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : ""}
     <select class="${sel}" data-chg="sh" aria-label="Shift"><option value="all">Semua shift</option>${shs.map((s) => `<option value="${esc(s)}"${s === f.sh ? " selected" : ""}>Shift ${esc(s)}</option>`).join("")}</select>
     ${chips.map(([k, l]) => `<button class="col-span-2 rounded-md border border-line bg-surface px-2 py-1 text-xs hover:bg-hover sm:col-span-1" data-act="clear" data-k="${k}" aria-label="Hapus filter ${esc(l)}">${esc(l)} ✕</button>`).join("")}

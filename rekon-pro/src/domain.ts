@@ -45,7 +45,11 @@ export type Qad = Record<string, string | number>;
 export const isLead = (me: Me) => me.role !== "shift";
 export const isDone = (r: Row, notes: Notes) => !!notes[r.no]?.done;
 export const needsFollowUp = (r: Row, notes: Notes) => r.st !== "ok" && !isDone(r, notes);
-export const visibleToMe = (r: Row, me: Me) => me.role !== "shift" || r.gr === me.group;
+const p2 = (n: number) => String(n).padStart(2, "0");
+/** Tanggal lokal perangkat, format YYYY-MM-DD. */
+export const todayISO = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+/** Peran shift hanya melihat grupnya sendiri pada hari ini; hari berganti = tampilan kosong sampai data baru masuk. */
+export const visibleToMe = (r: Row, me: Me, today = todayISO()) => me.role !== "shift" || (r.gr === me.group && r.tgl === today);
 
 /**
  * Cakupan baris. `useQuery`: terapkan kotak cari.

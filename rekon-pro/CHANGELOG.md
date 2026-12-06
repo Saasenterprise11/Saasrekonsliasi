@@ -9,6 +9,10 @@
 - Skrip uji responsif `tools/e2e-responsive.py` (390/820/1366px; butuh `vite --port 5199` + Playwright).
 - Perbaikan: bayangan panel detail bocor saat tertutup; "0%" untuk persentase kecil kini "<1%".
 
+## 5.4.0 — 2026-12-07
+- Peran Shift hanya melihat grupnya pada **hari ini** (tanggal lokal perangkat). Pergantian hari otomatis mengosongkan tampilan sampai data hari baru diimpor; pemilih tanggal disembunyikan, ada banner "Shift hari ini".
+- SPV/Admin tetap melihat semua tanggal. Tes: `src/domain.test.ts`, `tools/e2e-shift-day.py`.
+
 ## 5.3.0 — 2026-12-07
 - Tema ala AppSheet/Material: latar putih murni, garis tipis, teks #202124, satu aksen biru (#1a73e8); status memakai palet Google. Mode gelap menyesuaikan.
 

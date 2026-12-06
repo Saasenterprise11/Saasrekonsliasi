@@ -4,7 +4,7 @@ import {
   S, initState, notify, setFilters, setMe, setMode, setQad, setRenderer, importPaste,
   importPhotoFile, importVoucherFile, loadDemoData, resetData, saveNote, toast,
 } from "./state";
-import { exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
+import { todayISO, exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
 import { dataView, drawerView, homeView, shell, skeletonView, tableView, toastView } from "./ui/views";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel);
@@ -171,6 +171,11 @@ async function boot() {
   setRenderer(render, renderToast);
   bind();
   render();
+  // Pergantian hari: peran shift otomatis beralih ke tampilan hari baru (kosong sampai data diimpor).
+  let day = todayISO();
+  const roll = () => { if (todayISO() !== day) { day = todayISO(); if (S.me.role === "shift") { S.pg = 1; S.drawer = null; notify(); } } };
+  setInterval(roll, 30_000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) roll(); });
 }
 
 boot().catch((e) => {
