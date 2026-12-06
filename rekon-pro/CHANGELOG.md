@@ -9,6 +9,11 @@
 - Skrip uji responsif `tools/e2e-responsive.py` (390/820/1366px; butuh `vite --port 5199` + Playwright).
 - Perbaikan: bayangan panel detail bocor saat tertutup; "0%" untuk persentase kecil kini "<1%".
 
+## 5.1.1 — 2026-12-07
+- Catatan: dropdown "Isi cepat catatan" (5 pilihan umum), mengurangi mengetik di ponsel.
+- Perbaikan bug: ketukan pertama pada baris/tombol hilang setelah mengetik di kolom cari (render ulang saat blur dihapus).
+- Tes regresi `tools/e2e-regression.py` (ponsel portrait/landscape, tablet, desktop).
+
 ## 5.0.0 — 2026-12-06
 - Port `Rekon Enterprise v4.html` ke Rust (WASM) + TypeScript + Tailwind v4 + Vite.
 - Mesin TypeScript cadangan; tes paritas terhadap kode asli v4 (60 kasus).

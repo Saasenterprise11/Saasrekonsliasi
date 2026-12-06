@@ -7,6 +7,8 @@ import {
 import { S } from "../state";
 import { dcls, esc, fD, fDT, fmt, icon, pctS, sgn, shortItem, type IconName } from "./format";
 
+export const QUICK = ["Foto diulang", "Voucher dikoreksi", "Menunggu konfirmasi QAD", "Qty sudah dicek ulang", "Lori tidak ditemukan"];
+
 const BADGE: Record<Status, string> = {
   ok: "bg-st-ok-bg text-st-ok",
   no: "bg-st-no-bg text-st-no",
@@ -286,7 +288,8 @@ export function drawerView(): string {
     ${r.dup ? `<p class="mt-3 text-sm text-muted">Foto ganda ×${r.n} (count: ${esc(r.dup)}), dihitung 1.</p>` : ""}
     <div class="mt-4 flex gap-3 rounded-lg border p-3 text-sm ${tone}">${icon(r.st === "ok" ? "check" : "info", "mt-0.5")}<div class="text-ink"><b>${esc(STATUS_HELP[r.st][0])}</b><div class="mt-1 text-ink-2">${r.st === "ok" ? esc(STATUS_HELP[r.st][1]) : "<b>Tindakan:</b> " + esc(STATUS_HELP[r.st][1])}</div></div></div>
     <label class="mt-4 block text-sm font-medium" for="note">Catatan / penjelasan selisih</label>
-    <textarea id="note" rows="3" class="inp mt-1 block h-auto w-full py-2" placeholder="Mis. foto diulang, voucher dikoreksi, dll.">${esc(n.note || "")}</textarea>
+    <select class="inp mt-1 block w-full" data-chg="quicknote" aria-label="Isi cepat catatan"><option value="">Isi cepat catatan…</option>${QUICK.map((q) => `<option>${q}</option>`).join("")}</select>
+    <textarea id="note" rows="3" class="inp mt-2 block h-auto w-full py-2" placeholder="Mis. foto diulang, voucher dikoreksi, dll.">${esc(n.note || "")}</textarea>
     ${n.by ? `<p class="mt-1 text-xs text-muted">Terakhir oleh ${esc(n.by)} · ${fDT(n.at || "")}</p>` : ""}</div>
   <div class="safe-b grid gap-2 border-t border-line px-4 pt-4"><button class="btn btn-primary h-10" data-act="save-next">Simpan &amp; berikutnya</button><div class="grid grid-cols-2 gap-2"><button class="btn h-10" data-act="save">Simpan</button>${isLead(S.me) && r.st !== "ok" ? `<button class="btn h-10" data-act="done">${isDone(r, S.notes) ? "Buka kembali" : "Sudah dicek ›"}</button>` : ""}</div></div>`;
 }

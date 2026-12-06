@@ -130,6 +130,7 @@ const CHG: Record<string, (el: HTMLInputElement | HTMLSelectElement) => void> = 
   gr: (el) => { setFilters({ gr: el.value }); notify(); },
   sh: (el) => { setFilters({ sh: el.value }); notify(); },
   sort: (el) => { const [k, d] = el.value.split("|"); setFilters({ sk: k as SortKey, sd: d === "-1" ? -1 : 1 }); notify(); },
+  quicknote: (el) => { const n = $<HTMLTextAreaElement>("#note"); if (n && el.value) { n.value = n.value.trim() ? `${n.value.trim()}; ${el.value}` : el.value; n.focus(); } el.value = ""; },
   ps: (el) => { S.ps = Number(el.value); S.pg = 1; renderList(); },
 };
 
@@ -145,7 +146,7 @@ function bind() {
     const t = e.target as HTMLInputElement | HTMLSelectElement;
     if (t.dataset?.chg && CHG[t.dataset.chg]) { CHG[t.dataset.chg](t); return; }
     if (t.dataset?.qad) { setQad(t.dataset.qad, t.value); notify(); return; }
-    if (t.id === "q") notify(); // sinkronkan chip filter setelah selesai mengetik
+    // Kolom cari sengaja tidak render ulang saat blur: itu menelan ketukan pertama pada baris/tombol.
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   document.addEventListener("input", (e) => {
