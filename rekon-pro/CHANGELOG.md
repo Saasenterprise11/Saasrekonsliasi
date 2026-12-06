@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 5.9.0 — 2026-12-07
+Redesain "lembar kerja gudang" (audit ala unslop → arah → perbaikan bertahap).
+- **Warna & tipe:** latar kertas hangat, tinta gelap, satu aksen teal (pengganti biru Google); status memakai palet yang selaras. Angka memakai mono tabular; judul kolom tabel kapital kecil. Mode gelap ikut disesuaikan.
+- **Header:** logo tally (hitungan) + wordmark REKON; label mesin dipindah ke kaki halaman (desktop) dan panel menu (ponsel).
+- **KPI:** sejajar (bar progres di dasar sel, tidak menggeser baris). Ponsel hanya menampilkan 2 KPI aksi (Kesesuaian, Tindak lanjut); sisanya di "Rincian foto & qty".
+- **Banner peringatan kuning** diganti chip kecil "N peringatan data".
+- **Ponsel:** 3 dropdown + urutan dilipat jadi satu tombol "Filter & urutan" (menampilkan jumlah aktif); kolom cari menempel di bawah header.
+- **Tabel:** 9 → 7 kolom (Lori·PIC dan Tanggal·Shift digabung dua baris); selisih 0 diredam, selisih ≠ 0 ditebalkan.
+- Semua tes (79) dan e2e lulus.
+
 ## 5.8.0 — 2026-12-07
 - **Rekap foto dari Google Sheet**: menu Data → tempel link Sheet (tab REKAP, atau tab sesuai `gid` di link; link "Publikasikan ke web" juga didukung). Dibaca sebagai CSV, tanpa server.
 - **Refresh otomatis tiap 1 menit** (hanya saat tab terlihat; menyusul saat tab aktif kembali). Hitung ulang hanya bila isi Sheet berubah. Halaman tidak digambar ulang saat pengguna mengetik atau detail terbuka; ditunda sampai selesai. Halaman aktif tidak kembali ke halaman 1.

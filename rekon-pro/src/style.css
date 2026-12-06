@@ -2,7 +2,7 @@
 
 /* Token tema → utilitas Tailwind (bg-surface, text-muted, bg-st-ok-bg, ...). */
 @theme inline {
-  --font-sans: "Google Sans", Roboto, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-bg: var(--bg);
@@ -29,36 +29,36 @@
   --color-st-or: var(--st-or);       --color-st-or-bg: var(--st-or-bg);
 }
 
-/* Tema bersih ala AppSheet/Material: putih murni, garis tipis, satu aksen biru */
+/* Lembar kerja gudang: kertas hangat, tinta gelap, satu aksen teal. Warna keras hanya untuk yang bermasalah. */
 :root {
   color-scheme: light;
-  --bg: #ffffff; --surface: #ffffff; --surface-2: #f8f9fa; --hover: #f1f3f4; --active: #e8eaed;
-  --line: #e8eaed; --line-strong: #dadce0;
-  --ink: #202124; --ink-2: #3c4043; --muted: #5f6368; --faint: #80868b;
-  --brand: #1a73e8; --brand-600: #1557b0; --brand-50: #e8f0fe; --on-brand: #ffffff;
-  --nav: #f8f9fa;
-  --st-ok: #188038;  --st-ok-bg: #e6f4ea;
-  --st-no: #d93025;  --st-no-bg: #fce8e6;
-  --st-cl: #1a73e8;  --st-cl-bg: #e8f0fe;
-  --st-wl: #b06000;  --st-wl-bg: #fef7e0;
-  --st-ocr: #5f6368; --st-ocr-bg: #f1f3f4;
-  --st-or: #9334e6;  --st-or-bg: #f3e8fd;
+  --bg: #f6f5f1; --surface: #ffffff; --surface-2: #faf9f6; --hover: #f1efe9; --active: #e8e5dc;
+  --line: #e6e3da; --line-strong: #cfcbbf;
+  --ink: #1c1b18; --ink-2: #3a3833; --muted: #6b675d; --faint: #8c887c;
+  --brand: #0f6b66; --brand-600: #0a4f4b; --brand-50: #e1efed; --on-brand: #ffffff;
+  --nav: #faf9f6;
+  --st-ok: #1f7a4d;  --st-ok-bg: #e3f1e9;
+  --st-no: #c4361f;  --st-no-bg: #fbe6e1;
+  --st-cl: #2458a6;  --st-cl-bg: #e6edf8;
+  --st-wl: #9a5700;  --st-wl-bg: #fbefd5;
+  --st-ocr: #6b675d; --st-ocr-bg: #eceae3;
+  --st-or: #7a3fb0;  --st-or-bg: #f0e6f8;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #202124; --surface: #292a2d; --surface-2: #2d2e31; --hover: #35363a; --active: #3c4043;
-    --line: #3c4043; --line-strong: #5f6368;
-    --ink: #e8eaed; --ink-2: #bdc1c6; --muted: #9aa0a6; --faint: #80868b;
-    --brand: #8ab4f8; --brand-600: #aecbfa; --brand-50: #1f3049; --on-brand: #202124;
-    --nav: #292a2d;
-    --st-ok: #81c995;  --st-ok-bg: #1e3a29;
-    --st-no: #f28b82;  --st-no-bg: #442321;
-    --st-cl: #8ab4f8;  --st-cl-bg: #1f3049;
-    --st-wl: #fdd663;  --st-wl-bg: #3d3216;
-    --st-ocr: #9aa0a6; --st-ocr-bg: #35363a;
-    --st-or: #d7aefb;  --st-or-bg: #34234b;
+    --bg: #151513; --surface: #1e1e1b; --surface-2: #232320; --hover: #2b2b27; --active: #34342f;
+    --line: #34342f; --line-strong: #4c4b44;
+    --ink: #ecebe5; --ink-2: #c4c2b8; --muted: #9c9a8f; --faint: #7d7b70;
+    --brand: #5fc2b9; --brand-600: #8fd6cf; --brand-50: #17302e; --on-brand: #0d2523;
+    --nav: #1e1e1b;
+    --st-ok: #7ccb9c;  --st-ok-bg: #1a3626;
+    --st-no: #f08a76;  --st-no-bg: #442019;
+    --st-cl: #8fb4ee;  --st-cl-bg: #1c2d49;
+    --st-wl: #f0c36a;  --st-wl-bg: #3b2f14;
+    --st-ocr: #9c9a8f; --st-ocr-bg: #2b2b27;
+    --st-or: #cfa8ef;  --st-or-bg: #33224a;
   }
 }
 
@@ -70,8 +70,10 @@
 }
 
 @layer components {
-  .num { font-variant-numeric: tabular-nums; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
   .card { @apply rounded-lg border border-line bg-surface; }
+  .kpi-cell { @apply relative bg-surface p-3.5 text-left; }
   .btn {
     @apply inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink-2 transition-colors hover:bg-hover active:bg-active disabled:pointer-events-none disabled:opacity-40;
   }
@@ -87,7 +89,7 @@
   .seg { @apply inline-flex overflow-hidden rounded-md border border-line bg-surface; }
   .seg > button { @apply h-9 px-3 text-[13px] text-ink-2 hover:bg-hover; }
   .seg > button.on { @apply bg-brand-50 font-semibold text-brand; }
-  th { @apply whitespace-nowrap border-b border-line bg-surface-2 px-3 py-2 text-left text-xs font-medium text-muted; }
+  th { @apply whitespace-nowrap border-b border-line bg-surface-2 px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-muted; }
   td { @apply border-b border-line px-3 py-2 align-top text-[13px]; }
   tbody tr:last-child td { border-bottom: 0; }
 }
@@ -141,5 +143,4 @@ li.sbar, tr.sbar > td:first-child { box-shadow: inset 3px 0 0 var(--sc); }
 tr.sbar > td:first-child { padding-left: 0.875rem; }
 tr[data-act] { transition: background-color 0.12s ease; }
 tr[data-act]:focus-visible { outline-offset: -2px; background: var(--hover); }
-th { letter-spacing: 0.01em; }
 ::selection { background: var(--brand-50); }
