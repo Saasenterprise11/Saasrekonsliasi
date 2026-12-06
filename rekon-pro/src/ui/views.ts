@@ -36,7 +36,7 @@ export function issues(list: Issue[]): string {
 }
 
 const pageHead = (title: string, sub: string, actions = "") =>
-  `<div class="mb-5 flex flex-wrap items-end justify-between gap-3"><div class="min-w-0"><h1 class="text-xl font-bold tracking-tight sm:text-2xl">${title}</h1><p class="mt-0.5 text-sm text-muted">${sub}</p></div><div class="flex flex-wrap gap-2">${actions}</div></div>`;
+  `<div class="mb-5 flex flex-wrap items-end justify-between gap-3"><div class="min-w-0"><h1 class="text-lg font-bold tracking-tight sm:text-xl">${title}</h1><p class="mt-0.5 text-sm text-muted">${sub}</p></div><div class="flex flex-wrap gap-2">${actions}</div></div>`;
 
 const panel = (title: string, sub: string, body: string, right = "") =>
   `<section class="card"><div class="flex flex-wrap items-start justify-between gap-2 border-b border-line px-4 py-3"><div><h3 class="text-sm font-semibold">${title}</h3><p class="text-xs text-muted">${sub}</p></div>${right}</div><div class="p-4">${body}</div></section>`;
@@ -49,10 +49,10 @@ export function header(): string {
     `<a href="#/${id === "home" ? "" : "data"}" class="tap rounded-lg px-3 py-1.5 text-sm font-medium ${view === id ? "bg-white/15 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}" ${view === id ? 'aria-current="page"' : ""}>${label}</a>`;
   const wasm = engine.kind === "rust-wasm";
   return `<header class="safe-t sticky top-0 z-30 border-b border-white/10 text-white shadow-md" style="background:linear-gradient(90deg,var(--nav-a),var(--nav-b))">
-    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+    <div class="mx-auto flex max-w-7xl items-center gap-x-4 px-4 py-2">
       <a href="#/" class="tap flex items-center gap-2 font-bold tracking-tight"><span class="grid size-8 place-items-center rounded-lg text-sm text-white shadow" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">R</span><span>REKON</span></a>
-      <nav class="flex gap-1" aria-label="Menu utama">${nav("home", "Rekonsiliasi")}${nav("data", "Data")}</nav>
-      <div class="ml-auto flex flex-wrap items-center gap-2">
+      <nav class="hidden gap-1 md:flex" aria-label="Menu utama">${nav("home", "Rekonsiliasi")}${nav("data", "Data")}</nav>
+      <div class="ml-auto flex items-center gap-2">
         <span class="hidden items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-1 text-xs text-slate-300 sm:inline-flex" title="Mesin perhitungan yang aktif">${icon("chip", "size-3.5")}${wasm ? `Rust · WASM v${esc(engine.version)}` : "TypeScript (cadangan)"}</span>
         <label class="sr-only" for="role">Peran</label>
         <select id="role" class="hdr-inp" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>
@@ -86,7 +86,7 @@ export function dataView(): string {
       ${dz("ff", S.f.length > 0, "Rekap Foto", `${fmt(S.f.length)} baris foto dimuat`, "Pilih .xlsx / .csv (Nama Foto, Total Count)")}
     </div>
     <input id="fv" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-v"><input id="ff" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-f">
-    ${S.busy ? `<p class="mt-3 text-sm text-muted" role="status">Membaca file…</p>` : ""}
+    ${S.busy ? `<p class="mt-3 flex items-center gap-2 text-sm text-muted" role="status"><span class="spin"></span>Membaca file…</p>` : ""}
     <details class="mt-4 rounded-lg border border-line p-3"><summary class="cursor-pointer text-sm font-medium">Atau tempel dari Google Sheet</summary>
       <p class="mt-2 text-xs text-muted">Salin kolom A:C sheet REKAP (Nama Foto, Total Count, Tanggal Foto).</p>
       <textarea id="paste" rows="4" class="inp my-2 block h-auto w-full py-2 font-mono text-xs" placeholder="Tempel di sini"></textarea>
@@ -135,7 +135,7 @@ export function homeView(): string {
 
   const K = kpis(rows, me, f, notes);
   const kpi = (label: string, val: string, sub: string, act = "", k = "") =>
-    `<${act ? "button" : "div"} class="card card-kpi flex flex-col items-start justify-start p-4 text-left ${act ? "transition hover:bg-hover" : ""}" ${act ? `data-act="${act}" data-k="${k}"` : ""}><div class="text-xs font-medium text-muted">${label}</div><div class="num mt-1 text-2xl font-bold">${val}</div><div class="mt-1 text-xs text-muted">${sub}</div></${act ? "button" : "div"}>`;
+    `<${act ? "button" : "div"} class="card card-kpi flex flex-col items-start justify-start p-4 text-left ${act ? "transition hover:bg-hover" : ""}" ${act ? `data-act="${act}" data-k="${k}"` : ""}><div class="text-xs font-medium text-muted">${label}</div><div class="num mt-1 text-xl font-bold sm:text-2xl">${val}</div><div class="mt-1 text-xs text-muted">${sub}</div></${act ? "button" : "div"}>`;
   h += `<div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
     ${kpi("Tingkat kesesuaian", pctS(K.pct), `${fmt(K.ok)} dari ${fmt(K.total)} voucher sesuai`, "st", "ok")}
     ${kpi("Voucher / Foto", `${fmt(K.total)} / ${fmt(K.withPhoto)}`, K.total - K.withPhoto ? `<span class="text-st-no">${fmt(K.total - K.withPhoto)} voucher belum ada foto</span>` : "Semua voucher ada foto", "st", "no")}
@@ -152,7 +152,7 @@ export function homeView(): string {
     return `<button class="tap flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-hover ${f.item === o.item ? "bg-brand-50" : ""}" data-act="item" data-item="${esc(o.item)}" title="${esc(shortItem(o.item))}"><span class="w-28 shrink-0 truncate sm:w-40">${esc(shortItem(o.item))}</span><span class="h-2 flex-1 overflow-hidden rounded-full bg-hover"><i class="block h-full rounded-full ${S.im === "d" ? (v < 0 ? "bg-st-no" : "bg-st-cl") : "bg-st-wl"}" style="width:${w}%"></i></span><b class="num w-14 text-right sm:w-16 ${S.im === "d" ? dcls(v) : ""}">${S.im === "d" ? sgn(v) : v}</b></button>`;
   }).join("") : `<p class="text-sm text-muted">Tidak ada selisih pada filter ini.</p>`;
   h += `<div class="mb-4 grid gap-4 lg:grid-cols-2">
-    ${panel("Komposisi status", "Ketuk segmen atau legenda untuk memfilter", `<div class="mb-3 flex h-6 overflow-hidden rounded-full bg-hover sm:h-4">${bar}</div><div class="flex flex-wrap gap-1">${legend}</div>`)}
+    ${panel("Komposisi status", "Ketuk segmen atau legenda untuk memfilter", `<div class="mb-3 flex h-10 overflow-hidden rounded-full bg-hover lg:h-4">${bar}</div><div class="flex flex-wrap gap-1">${legend}</div>`)}
     ${panel("Item dengan selisih terbesar", "Ketuk baris untuk fokus ke satu item", `<div class="grid gap-0.5">${itemBody}</div>`,
       `<div class="seg"><button class="${S.im === "d" ? "on" : ""}" data-act="im" data-k="d">Selisih qty</button><button class="${S.im === "n" ? "on" : ""}" data-act="im" data-k="n">Voucher bermasalah</button></div>`)}</div>`;
 
@@ -163,7 +163,7 @@ export function homeView(): string {
     const at = `data-act="seg" data-dt="${esc(g.tgl)}" data-gr="${esc(g.gr)}" data-sh="${esc(g.sh)}"`;
     return `<div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg px-2 py-2 sm:grid-cols-[11rem_minmax(0,1fr)_5rem] ${on ? "bg-brand-50" : ""}"><button class="min-h-11 text-left text-sm sm:min-h-0" ${at} data-st="all"><b>Grup ${esc(g.gr)} · Shift ${esc(g.sh)}</b><span class="block text-xs text-muted">${fD(g.tgl)} · foto ${g.withPhoto}/${g.total}</span></button>
       <b class="num text-right text-sm sm:col-start-3 sm:row-start-1 ${dcls(g.selisih)}" title="Selisih count − WMS">${sgn(g.selisih)}</b>
-      <div class="col-span-2 flex h-8 overflow-hidden rounded bg-hover sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:h-5 [&>button]:min-h-0 sm:[&>button]:min-h-0">${STATUS_KEYS.filter((x) => g.byStatus[x]).map((x) => `<button class="${FILL[x]} h-full min-w-1 text-[10px] font-semibold text-white ${on && f.st !== "all" && f.st !== x ? "opacity-30" : ""}" style="flex:${g.byStatus[x]}" ${at} data-st="${x}" aria-label="Grup ${esc(g.gr)} Shift ${esc(g.sh)} ${STATUS_LABEL[x]}: ${g.byStatus[x]}" title="Grup ${esc(g.gr)} · Shift ${esc(g.sh)} · ${STATUS_LABEL[x]}: ${g.byStatus[x]}">${(g.byStatus[x] as number) / g.total > 0.08 ? g.byStatus[x] : ""}</button>`).join("")}</div></div>`;
+      <div class="col-span-2 flex h-10 overflow-hidden rounded bg-hover sm:col-span-1 sm:col-start-2 sm:row-start-1 lg:h-5 [&>button]:min-h-0 sm:[&>button]:min-h-0">${STATUS_KEYS.filter((x) => g.byStatus[x]).map((x) => `<button class="${FILL[x]} h-full min-w-1 text-[10px] font-semibold text-white ${on && f.st !== "all" && f.st !== x ? "opacity-30" : ""}" style="flex:${g.byStatus[x]}" ${at} data-st="${x}" aria-label="Grup ${esc(g.gr)} Shift ${esc(g.sh)} ${STATUS_LABEL[x]}: ${g.byStatus[x]}" title="Grup ${esc(g.gr)} · Shift ${esc(g.sh)} · ${STATUS_LABEL[x]}: ${g.byStatus[x]}">${(g.byStatus[x] as number) / g.total > 0.08 ? g.byStatus[x] : ""}</button>`).join("")}</div></div>`;
   }).join("") || `<p class="text-sm text-muted">Belum ada data.</p>`}</div>`)}</div>`;
 
   // rekap QAD
@@ -256,5 +256,16 @@ export function drawerView(): string {
 
 export function toastView(): string {
   const t = S.toast;
-  return t ? `<div class="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto w-fit max-w-[90vw] rounded-lg px-4 py-2.5 text-sm font-medium shadow-lg ${t.kind === "ok" ? "bg-ink text-bg" : "bg-st-no text-white"}" role="status">${esc(t.msg)}</div>` : "";
+  return t ? `<div class="fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-[60] mx-auto w-fit md:bottom-4 md:top-auto max-w-[90vw] rounded-lg px-4 py-2.5 text-sm font-medium shadow-lg ${t.kind === "ok" ? "bg-ink text-bg" : "bg-st-no text-white"}" role="status">${esc(t.msg)}</div>` : "";
+}
+
+export function bottomNav(): string {
+  const it = (id: "home" | "data", label: string, ic: "home" | "upload") =>
+    `<a href="#/${id === "home" ? "" : "data"}" class="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${S.view === id ? "text-brand" : "text-muted"}" ${S.view === id ? 'aria-current="page"' : ""}>${icon(ic, "size-5")}${label}</a>`;
+  return `<nav class="safe-nav fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface md:hidden" aria-label="Menu utama">${it("home", "Rekonsiliasi", "home")}${it("data", "Data", "upload")}</nav>`;
+}
+
+export function skeletonView(): string {
+  const b = (c: string) => `<div class="skel ${c}"></div>`;
+  return `<div class="mx-auto max-w-7xl px-4 py-5" role="status" aria-label="Memuat aplikasi">${b("mb-5 h-7 w-56")}<div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">${b("h-24")}${b("h-24")}${b("h-24")}${b("h-24")}</div><div class="grid gap-4 lg:grid-cols-2">${b("h-40")}${b("h-40")}</div></div>`;
 }

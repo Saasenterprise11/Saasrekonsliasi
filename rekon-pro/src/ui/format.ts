@@ -32,6 +32,8 @@ const P = {
   info: "M12 16v-4m0-4h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z",
   trash: "M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6",
   copy: "M9 9h10v12H9zM5 15V3h10",
+  home: "M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10",
+  upload: "M12 15V3m0 0L8 7m4-4 4 4M5 21h14",
   chip: "M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10 10h4v4h-4z",
 } as const;
 export type IconName = keyof typeof P;
