@@ -92,6 +92,25 @@ export function shell(content: string): string {
 
 // --------------------------------------------------------------------- data
 
+const syncClock = () => (S.sync.last ? new Date(S.sync.last).toLocaleTimeString("id-ID") : "");
+
+/** Status sumber rekap foto: dipakai di kartu Data dan di strip halaman utama. */
+const syncStatus = () => {
+  const sy = S.sync;
+  if (sy.status === "loading") return `<span class="spin"></span>Menarik rekap foto…`;
+  if (sy.status === "err") return `<span class="text-st-no">${esc(sy.err)}</span>`;
+  if (!sy.url) return "";
+  return `Terhubung${sy.on ? " · otomatis tiap 1 menit" : " · refresh otomatis mati"}${syncClock() ? ` · terakhir ${syncClock()}` : ""}`;
+};
+
+const sheetCard = () => `<section class="card mb-4 p-4"><h2 class="text-sm font-semibold">Rekap foto dari Google Sheet</h2>
+  <p class="mt-0.5 text-xs text-muted">Tempel link Sheet (tab REKAP). Rekap ditarik otomatis tiap 1 menit, dan langsung dibandingkan setelah laporan voucher diimpor.</p>
+  <div class="mt-3 flex flex-col gap-2 sm:flex-row"><input id="sheet-url" class="inp min-w-0 flex-1" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(S.sync.url)}" aria-label="Link Google Sheet">
+    <button class="btn btn-primary" data-act="sync-save">Simpan &amp; tarik</button>${S.sync.url ? `<button class="btn" data-act="sync-clear">Putuskan</button>` : ""}</div>
+  ${S.sync.url ? `<label class="mt-3 flex items-center gap-2 text-[13px]"><input type="checkbox" class="size-4 accent-[var(--brand)]" data-chg="sync-auto"${S.sync.on ? " checked" : ""}>Refresh otomatis tiap 1 menit</label>` : ""}
+  <p class="mt-2 flex min-h-4 items-center gap-2 text-xs text-muted" role="status">${syncStatus()}</p>
+  <details class="mt-3 text-xs text-muted"><summary class="cursor-pointer">Cara membagikan Sheet</summary><ul class="mt-2 list-disc space-y-1 pl-5"><li>Google Sheet → Bagikan → Akses umum → <b>Siapa saja yang memiliki link: Pelihat</b>. Atau File → Bagikan → Publikasikan ke web.</li><li>Kolom: Nama Foto, Total Count, Tanggal Foto (judul di baris pertama).</li><li>Siapa pun yang memegang link bisa membaca rekap, jadi jangan taruh data sensitif di tab itu.</li></ul></details></section>`;
+
 export function dataView(): string {
   const dz = (id: string, n: number, ok: boolean, title: string, a: string, b: string) =>
     `<label for="${id}" class="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed p-3.5 hover:bg-hover ${ok ? "border-st-ok/60 bg-st-ok-bg/40" : "border-line-strong"}">
@@ -109,6 +128,7 @@ export function dataView(): string {
   const ready = S.v.length && S.f.length;
   return `${pageHead("Data voucher &amp; foto", "Muat laporan voucher dari WMS dan rekap foto hasil counting.",
     `<button class="btn" data-act="demo">Muat data contoh</button>${S.v.length || S.f.length ? `<button class="btn btn-danger" data-act="reset">Reset data</button>` : ""}`)}
+  ${isLead(S.me) ? sheetCard() : ""}
   <div class="card p-4">
     <div class="grid gap-3 sm:grid-cols-2">
       ${dz("fv", 1, S.v.length > 0, "Laporan Voucher", `${fmt(S.v.length)} voucher dimuat`, "Pilih file .xlsx dari WMS")}
@@ -138,7 +158,7 @@ export function homeView(): string {
     <div class="absolute right-0 z-20 mt-1 w-52 rounded-md border border-line bg-surface py-1 shadow-md"><button class="${mi}" data-act="lori">Lori tanpa foto</button><button class="${mi}" data-act="copy">Salin hasil (Sheet/Excel)</button>${isLead(me) ? `<button class="${mi}" data-act="csv">Ekspor CSV</button>` : ""}</div></details>` : "";
   let h = pageHead("Rekonsiliasi voucher",
     me.role === "shift" ? `Voucher Grup ${esc(me.group)}: qty WMS dibandingkan hasil counting foto.` : "Qty voucher WMS dibandingkan hasil counting foto.",
-    `<a class="btn ${ready ? "" : "btn-primary"}" href="#/data">Import data</a>${menu}`);
+    `${S.sync.url ? `<button class="btn btn-primary" data-act="compare"${S.sync.status === "loading" ? " disabled" : ""}>${icon("sync", S.sync.status === "loading" ? "animate-spin" : "")}Compare</button>` : ""}<a class="btn ${ready || S.sync.url ? "" : "btn-primary"}" href="#/data">Import data</a>${menu}`);
   if (me.role === "shift") {
     const n = S.rows.filter((r) => r.gr === me.group && r.tgl === todayISO()).length;
     h += `<div class="mb-3 flex gap-3 rounded-md border border-line bg-surface-2 p-3 text-[13px]" role="status"><div class="min-w-0"><b>Shift hari ini · ${fD(todayISO())} · Grup ${esc(me.group)}</b><div class="text-muted">${n ? `${fmt(n)} voucher hari ini. Data hari sebelumnya tidak ditampilkan.` : "Belum ada voucher hari ini. Tampilan terisi setelah data hari ini diimpor; data hari sebelumnya tidak ditampilkan."}</div></div></div>`;
@@ -149,7 +169,7 @@ export function homeView(): string {
   }
 
   h += `<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">${S.demo ? `<span class="badge bg-st-wl-bg text-st-wl">DATA CONTOH</span><span class="text-muted">Bukan data asli.</span>` : `<span class="badge bg-st-ok-bg text-st-ok">Data aktif</span>`}
-    <span class="num text-muted">${fmt(S.v.length)} voucher · ${fmt(S.f.length)} foto${S.at ? ` · dimuat ${fDT(S.at)}` : ""}</span></div>`;
+    <span class="num text-muted">${fmt(S.v.length)} voucher · ${fmt(S.f.length)} foto${S.at ? ` · dimuat ${fDT(S.at)}` : ""}</span>${S.sync.url ? `<span class="flex items-center gap-1.5 text-xs text-muted">· Google Sheet: ${syncStatus()}</span>` : isLead(me) ? `<a class="text-xs font-medium text-brand" href="#/data">· Hubungkan Google Sheet</a>` : ""}</div>`;
   const warnN = S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0);
   if (warnN) h += `<a href="#/data" class="mb-3 flex items-center gap-2 rounded-md border px-3 py-2 text-[13px] ${ISSUE_BOX.warn}">${icon("alert")}<span class="text-ink"><b>${warnN} peringatan pada data</b> · lihat penjelasan dan solusinya</span></a>`;
 

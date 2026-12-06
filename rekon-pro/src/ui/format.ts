@@ -38,6 +38,7 @@ const P = {
   chart: "M4 20V10m6 10V4m6 16v-7m4 7H2",
   table: "M3 5h18v14H3zM3 10h18M9 5v14",
   menu: "M4 6h16M4 12h16M4 18h16",
+  sync: "M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8M18 2v4h-4M6 22v-4h4",
   chip: "M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10 10h4v4h-4z",
 } as const;
 export type IconName = keyof typeof P;

@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 5.8.0 — 2026-12-07
+- **Rekap foto dari Google Sheet**: menu Data → tempel link Sheet (tab REKAP, atau tab sesuai `gid` di link; link "Publikasikan ke web" juga didukung). Dibaca sebagai CSV, tanpa server.
+- **Refresh otomatis tiap 1 menit** (hanya saat tab terlihat; menyusul saat tab aktif kembali). Hitung ulang hanya bila isi Sheet berubah. Halaman tidak digambar ulang saat pengguna mengetik atau detail terbuka; ditunda sampai selesai. Halaman aktif tidak kembali ke halaman 1.
+- **Tombol Compare** di beranda: tarik rekap terbaru + hitung ulang seketika, lalu ringkasan "N sesuai · M perlu tindak lanjut".
+- Impor laporan voucher langsung memicu Compare bila Sheet sudah terhubung.
+- Gagal tarik (Sheet privat/offline): data terakhir tetap dipakai, pesan solusi tampil di strip status dan menu Data.
+- Refresh otomatis tidak menimpa data contoh. Pengaturan (link, on/off) tersimpan di perangkat.
+- Tes: `src/sheetSync.test.ts` (9), `tools/e2e-sheet-sync.py`.
+
 ## 5.7.0 — 2026-12-07
 - Penanda warna status di tepi kiri baris voucher (tabel dan daftar ponsel); status OK tidak diberi warna agar yang bermasalah menonjol.
 - KPI "Tingkat kesesuaian" kini punya progress bar dan warna hijau.

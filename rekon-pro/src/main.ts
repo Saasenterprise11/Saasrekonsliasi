@@ -3,7 +3,9 @@ import { loadEngine } from "./engine";
 import {
   S, initState, notify, setFilters, setMe, setMode, setQad, setRenderer, importPaste,
   importPhotoFile, importVoucherFile, loadDemoData, resetData, saveNote, toast,
+  SYNC_EVERY_MS, clearPending, compareNow, renderPending, setSync, syncNow,
 } from "./state";
+import { parseSheetUrl } from "./sheetSync";
 import { todayISO, exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
 import { dataView, drawerView, homeView, shell, skeletonView, tableView, toastView, menuPanelView } from "./ui/views";
 
@@ -86,6 +88,13 @@ type Handler = (el: HTMLElement) => void | Promise<void>;
 const ACT: Record<string, Handler> = {
   demo: () => { loadDemoData(); notify(); },
   reset: () => { if (confirm("Reset data voucher & foto?\nData yang dimuat di perangkat ini akan dihapus. Catatan tetap tersimpan.")) { resetData(); notify(); } },
+  compare: () => { void compareNow(); },
+  "sync-save": () => {
+    const v = $<HTMLInputElement>("#sheet-url")?.value ?? "";
+    if (!parseSheetUrl(v)) { toast("Link Google Sheet tidak dikenali. Salin link dari bilah alamat Sheet.", "warn"); return; }
+    setSync({ url: v.trim() }); void compareNow();
+  },
+  "sync-clear": () => { setSync({ url: "" }); notify(); },
   paste: () => importPaste($<HTMLTextAreaElement>("#paste")?.value ?? ""),
   mopen: () => setMenu(true),
   mclose: () => setMenu(false),
@@ -143,6 +152,7 @@ const ACT: Record<string, Handler> = {
 };
 
 const CHG: Record<string, (el: HTMLInputElement | HTMLSelectElement) => void> = {
+  "sync-auto": (el) => { setSync({ on: (el as HTMLInputElement).checked }); notify(); if ((el as HTMLInputElement).checked) void syncNow({ auto: true, busyUi }); },
   role: (el) => setMe({ role: el.value as "shift" | "spv" | "admin" }),
   mygroup: (el) => setMe({ group: el.value }),
   mode: (el) => setMode(el.value as "last" | "max"),
@@ -185,6 +195,12 @@ function bind() {
   addEventListener("hashchange", () => { S.view = location.hash === "#/data" ? "data" : "home"; S.drawer = null; render(); scrollTo(0, 0); });
 }
 
+/** Pengguna sedang mengetik atau membuka detail: jangan gambar ulang halaman. */
+const busyUi = () => {
+  const a = document.activeElement as HTMLElement | null;
+  return !!S.drawer || !!a?.matches?.("input:not([type=checkbox]), textarea, select");
+};
+
 async function boot() {
   mount();
   const app = $("#app"); if (app) app.innerHTML = skeletonView();
@@ -197,6 +213,12 @@ async function boot() {
   let day = todayISO();
   const roll = () => { if (todayISO() !== day) { day = todayISO(); if (S.me.role === "shift") { S.pg = 1; S.drawer = null; notify(); } } };
   setInterval(roll, 30_000);
+  // Refresh otomatis rekap foto tiap menit (hanya saat tab terlihat); susul bila tab baru aktif kembali.
+  const tick = () => { if (!document.hidden && S.sync.url && S.sync.on) void syncNow({ auto: true, busyUi }); };
+  setInterval(tick, SYNC_EVERY_MS);
+  setInterval(() => { if (renderPending && !busyUi()) { clearPending(); notify(); } }, 2_000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && S.sync.last && Date.now() - Date.parse(S.sync.last) > SYNC_EVERY_MS) tick(); });
+  if (S.sync.url && S.sync.on) void syncNow({ auto: true, busyUi });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) roll(); });
 }
 

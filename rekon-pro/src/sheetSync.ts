@@ -1,0 +1,63 @@
+/**
+ * Sumber rekap foto dari Google Sheet: baca link, bentuk URL CSV, urai CSV.
+ * Fungsi murni (tanpa DOM) supaya mudah diuji.
+ */
+import type { Row0 } from "./ingest";
+
+export interface SheetRef { kind: "d" | "pub"; id: string; gid?: string }
+
+/** Terima link Sheet (edit/pub) atau ID mentah; null bila tidak dikenali. */
+export function parseSheetUrl(input: string): SheetRef | null {
+  const s = input.trim();
+  if (!s) return null;
+  const gid = /[#?&]gid=(\d+)/.exec(s)?.[1];
+  const pub = /\/spreadsheets\/d\/e\/([\w-]+)/.exec(s);
+  if (pub) return { kind: "pub", id: pub[1], gid };
+  const d = /\/spreadsheets\/d\/([\w-]{20,})/.exec(s);
+  if (d) return { kind: "d", id: d[1], gid };
+  if (/^[\w-]{25,}$/.test(s)) return { kind: "d", id: s };
+  return null;
+}
+
+/** URL CSV. Tab REKAP dipakai bila link tidak menyebut gid. `bust` mencegah cache. */
+export function sheetCsvUrl(ref: SheetRef, bust = Date.now()): string {
+  if (ref.kind === "pub") {
+    return `https://docs.google.com/spreadsheets/d/e/${ref.id}/pub?output=csv${ref.gid ? `&gid=${ref.gid}` : ""}&_=${bust}`;
+  }
+  const tab = ref.gid ? `gid=${ref.gid}` : "sheet=REKAP";
+  return `https://docs.google.com/spreadsheets/d/${ref.id}/gviz/tq?tqx=out:csv&${tab}&_=${bust}`;
+}
+
+/** CSV (kutip ganda, koma/baris baru di dalam kutip) → matriks teks. */
+export function parseCsv(text: string): string[][] {
+  const out: string[][] = [];
+  let row: string[] = [], cell = "", q = false;
+  const src = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (q) {
+      if (c === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell); cell = "";
+      if (row.some((x) => x.trim() !== "")) out.push(row);
+      row = [];
+    } else cell += c;
+  }
+  row.push(cell);
+  if (row.some((x) => x.trim() !== "")) out.push(row);
+  return out;
+}
+
+/** Baris pertama = judul kolom → objek per baris (sama seperti hasil pembaca Excel). */
+export function csvToRows(text: string): Row0[] {
+  const m = parseCsv(text);
+  if (m.length < 2) return [];
+  const head = m[0].map((h) => h.trim());
+  return m.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h || `kolom${i + 1}`, r[i] ?? ""])));
+}
+
+/** Respons HTML (halaman login/error) berarti Sheet tidak dibagikan dengan benar. */
+export const looksLikeHtml = (t: string) => /^\s*<(!doctype|html|head|body)/i.test(t);
