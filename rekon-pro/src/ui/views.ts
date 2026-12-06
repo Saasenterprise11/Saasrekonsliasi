@@ -54,23 +54,40 @@ const MENU: { id: "list" | "sum" | "qad" | "data"; label: string; ic: IconName }
   { id: "data", label: "Data", ic: "db" },
 ];
 
+const roleSelect = (id: string) => `<label class="sr-only" for="${id}">Peran</label><select id="${id}" class="inp w-full" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === S.me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`;
+const groupSelect = (id: string) => S.me.role === "shift" ? `<label class="sr-only" for="${id}">Grup</label><select id="${id}" class="inp w-full" data-chg="mygroup">${GROUPS.map((g) => `<option value="${g}"${g === S.me.group ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : "";
+const activeMenu = () => (S.view === "data" ? "data" : S.tab);
+const engineLabel = () => (S.engine.kind === "rust-wasm" ? `Rust · WASM v${esc(S.engine.version)}` : "TypeScript");
+
+/** Menu jendela di pojok kiri (ponsel/tablet): semua menu + peran + info mesin. */
+export function menuPanelView(): string {
+  const on = activeMenu();
+  return `<div class="flex h-12 shrink-0 items-center justify-between border-b border-line pl-4 pr-2"><b id="mTitle" class="text-sm font-semibold">REKON</b><button class="tap grid size-11 place-items-center rounded-md hover:bg-hover" data-act="mclose" aria-label="Tutup menu">${icon("x", "size-5")}</button></div>
+  <nav class="grid gap-0.5 p-2" aria-label="Menu">${MENU.map((n) => `<button class="tap flex h-12 items-center gap-3 rounded-md px-3 text-left text-[14px] ${on === n.id ? "bg-brand-50 font-semibold text-brand" : "text-ink-2 hover:bg-hover"}" data-act="menu" data-k="${n.id}"${on === n.id ? ' aria-current="page"' : ""}>${icon(n.ic, "size-5")}${n.label}</button>`).join("")}</nav>
+  <div class="mt-2 grid gap-2 border-t border-line p-4"><span class="text-xs font-medium text-muted">Peran</span>${roleSelect("role-m")}${groupSelect("grp-m")}</div>
+  <p class="mt-auto border-t border-line p-4 text-xs text-faint">Mesin: ${engineLabel()}</p>`;
+}
+
 export function shell(content: string): string {
-  const { me, engine, view } = S;
-  const wasm = engine.kind === "rust-wasm";
-  const active = view === "data" ? "data" : S.tab;
-  const roleSel = `<label class="sr-only" for="role">Peran</label><select id="role" class="hdr-inp h-9 max-w-36" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`;
-  const grpSel = me.role === "shift" ? `<label class="sr-only" for="grp">Grup</label><select id="grp" class="hdr-inp h-9 max-w-28" data-chg="mygroup">${GROUPS.map((g) => `<option value="${g}"${g === me.group ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : "";
-  const item = (n: (typeof MENU)[number]) =>
-    `<button class="tap -mb-px flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-b-2 px-1 text-[11px] font-medium sm:h-11 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-[13px] ${active === n.id ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"}" data-act="menu" data-k="${n.id}" role="tab" aria-selected="${active === n.id}">${icon(n.ic)}${n.id === "list" ? `<span class="sm:hidden">Daftar</span><span class="hidden sm:inline">Daftar voucher</span>` : n.label}</button>`;
-  return `<header class="safe-t sticky top-0 z-30 border-b border-line bg-surface">
-    <div class="mx-auto flex h-12 max-w-[1280px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-      <a href="#/" class="flex items-center gap-2 text-sm font-semibold tracking-wide" aria-label="REKON"><span class="grid size-7 shrink-0 place-items-center rounded-md bg-brand text-[13px] font-bold text-[color:var(--on-brand)]">R</span><span>REKON</span></a>
-      <span id="engine" class="hidden text-xs text-faint md:inline">${wasm ? `Rust · WASM v${esc(engine.version)}` : "TypeScript"}</span>
-      <div class="ml-auto flex items-center gap-2">${roleSel}${grpSel}</div>
-    </div>
-    <nav class="no-sb mx-auto flex max-w-[1280px] overflow-x-auto px-1 sm:px-5 lg:px-7" role="tablist" aria-label="Menu utama">${MENU.map(item).join("")}</nav>
-  </header>
-  <main class="mx-auto max-w-[1280px] px-4 pb-8 pt-5 sm:px-6 lg:px-8 lg:pt-6">${content}</main>`;
+  const active = activeMenu(), me = S.me;
+  const cur = MENU.find((n) => n.id === active)!;
+  const tabTop = (n: (typeof MENU)[number]) =>
+    `<button class="tap -mb-px flex h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-[13px] font-medium ${active === n.id ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"}" data-act="menu" data-k="${n.id}" role="tab" aria-selected="${active === n.id}">${icon(n.ic)}${n.label}</button>`;
+  const tabBottom = (n: (typeof MENU)[number]) =>
+    `<button class="tap flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${active === n.id ? "text-brand" : "text-muted"}" data-act="menu" data-k="${n.id}" role="tab" aria-selected="${active === n.id}">${icon(n.ic, "size-5")}${n.id === "list" ? "Daftar" : n.label}</button>`;
+  const mark = `<span class="grid size-7 shrink-0 place-items-center rounded-md bg-brand text-[13px] font-bold text-[color:var(--on-brand)]">R</span>`;
+  return `<header class="safe-t sticky top-0 z-30 border-b border-line bg-surface lg:hidden"><div class="flex h-12 items-center gap-1 px-1">
+      <button class="tap grid size-11 shrink-0 place-items-center rounded-md hover:bg-hover" data-act="mopen" aria-label="Buka menu" aria-haspopup="dialog">${icon("menu", "size-5")}</button>
+      <span class="truncate text-sm font-semibold">${cur.label}</span>
+      <span class="ml-auto truncate pr-3 text-xs text-muted">${ROLE_LABEL[me.role]}${me.role === "shift" ? ` · Grup ${esc(me.group)}` : ""}</span></div></header>
+  <header class="safe-t sticky top-0 z-30 hidden border-b border-line bg-surface lg:block">
+    <div class="mx-auto flex h-12 max-w-[1280px] items-center gap-3 px-8">
+      <a href="#/" class="flex items-center gap-2 text-sm font-semibold tracking-wide" aria-label="REKON">${mark}<span>REKON</span></a>
+      <span id="engine" class="text-xs text-faint">${engineLabel()}</span>
+      <div class="ml-auto flex items-center gap-2"><div class="w-36">${roleSelect("role")}</div>${me.role === "shift" ? `<div class="w-28">${groupSelect("grp")}</div>` : ""}</div></div>
+    <nav class="mx-auto flex max-w-[1280px] px-7" role="tablist" aria-label="Menu utama">${MENU.map(tabTop).join("")}</nav></header>
+  <main class="mx-auto max-w-[1280px] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-8 lg:pt-6">${content}</main>
+  <nav class="safe-b2 fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface lg:hidden" role="tablist" aria-label="Menu utama">${MENU.map(tabBottom).join("")}</nav>`;
 }
 
 // --------------------------------------------------------------------- data

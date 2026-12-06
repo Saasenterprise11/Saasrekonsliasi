@@ -5,7 +5,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(); c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True); pg=c.new_page(); errs=[]
     pg.on("pageerror",lambda e: errs.append(str(e)))
     pg.clock.install(time="2026-12-03T08:00:00"); pg.goto(U+"#/data"); pg.click("text=Muat data contoh"); pg.goto(U+"#/"); pg.wait_for_selector("#q")
-    pg.select_option("select[data-chg=role]:visible",value="shift")
+    pg.click("[data-act=mopen]"); pg.select_option("#role-m",value="shift"); pg.keyboard.press("Escape")
     pg.wait_for_selector("text=Shift hari ini")
     banner=pg.locator("[role=status]:has-text('Shift hari ini')").inner_text().replace("\n"," | ")
     rows_today=pg.locator("[data-act=open]:visible").count()
@@ -13,7 +13,7 @@ with sync_playwright() as p:
     pg.clock.fast_forward("24:00:00"); pg.wait_for_timeout(500)   # pindah ke 4 Des
     banner2=pg.locator("[role=status]:has-text('Shift hari ini')").inner_text().replace("\n"," | ")
     rows_next=pg.locator("[data-act=open]:visible").count()
-    pg.select_option("select[data-chg=role]:visible",value="spv"); pg.wait_for_timeout(300)
+    pg.click("[data-act=mopen]"); pg.select_option("#role-m",value="spv"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     rows_spv=pg.locator("[data-act=open]:visible").count()
     print("hari-1:",banner[:90]); print("hari-2:",banner2[:90])
     print(dict(rows_today=rows_today,rows_next_day=rows_next,rows_spv=rows_spv,date_select_for_shift=has_date_select,errors=errs))

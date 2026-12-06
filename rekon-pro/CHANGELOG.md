@@ -9,6 +9,10 @@
 - Skrip uji responsif `tools/e2e-responsive.py` (390/820/1366px; butuh `vite --port 5199` + Playwright).
 - Perbaikan: bayangan panel detail bocor saat tertutup; "0%" untuk persentase kecil kini "<1%".
 
+## 5.6.0 — 2026-12-07
+- Navigasi ala AppSheet untuk ponsel/tablet (<1024px): tab bawah (Daftar · Ringkasan · Rekap QAD · Data) + ikon ☰ di pojok kiri atas yang membuka panel menu (semua menu, pilihan Peran/Grup, info mesin). Judul layar aktif tampil di bar atas. Desktop (≥1024px) tetap memakai tab di atas.
+- Tes: `tools/e2e-nav.py`; tes shift-day disesuaikan (peran kini dipilih lewat panel di ponsel).
+
 ## 5.5.0 — 2026-12-07
 - Menu atas ala AppSheet di semua ukuran layar: Daftar · Ringkasan · Rekap QAD · Data. Sidebar, tab bawah, dan tab dalam halaman dihapus (duplikat). Ponsel: ikon di atas label, keempat menu selalu terlihat.
 

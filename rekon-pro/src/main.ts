@@ -5,12 +5,14 @@ import {
   importPhotoFile, importVoucherFile, loadDemoData, resetData, saveNote, toast,
 } from "./state";
 import { todayISO, exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
-import { dataView, drawerView, homeView, shell, skeletonView, tableView, toastView } from "./ui/views";
+import { dataView, drawerView, homeView, shell, skeletonView, tableView, toastView, menuPanelView } from "./ui/views";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel);
 
 function mount() {
   document.body.innerHTML = `<div id="app"></div><div id="scrim" class="fixed inset-0 z-40 bg-black/40" data-act="close"></div>
+    <div id="mscrim" class="fixed inset-0 z-40 bg-black/40" data-act="mclose"></div>
+    <aside id="mpanel" class="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-surface shadow-xl" role="dialog" aria-modal="true" aria-labelledby="mTitle" aria-hidden="true" tabindex="-1"></aside>
     <aside id="drawer" class="fixed inset-x-0 bottom-0 top-10 z-50 flex flex-col rounded-t-2xl bg-surface md:inset-x-auto md:inset-y-0 md:right-0 md:top-0 md:w-[28rem] md:rounded-none" role="dialog" aria-modal="true" aria-labelledby="drTitle" tabindex="-1"></aside><div id="toast"></div>`;
 }
 
@@ -19,8 +21,19 @@ function render() {
   if (!app) return;
   app.innerHTML = shell(S.view === "data" ? dataView() : homeView());
   renderDrawer();
+  renderMenu();
   renderToast();
 }
+
+let menuOpen = false;
+function renderMenu() {
+  const m = $("#mpanel"), sc = $("#mscrim");
+  if (!m || !sc) return;
+  m.innerHTML = menuPanelView();
+  m.classList.toggle("on", menuOpen); sc.classList.toggle("on", menuOpen);
+  m.setAttribute("aria-hidden", String(!menuOpen));
+}
+const setMenu = (open: boolean) => { menuOpen = open; renderMenu(); if (open) $("#mpanel")?.focus({ preventScroll: true }); else document.querySelector<HTMLElement>("[data-act=mopen]")?.focus({ preventScroll: true }); };
 
 function renderDrawer() {
   const d = $("#drawer"), sc = $("#scrim");
@@ -74,7 +87,10 @@ const ACT: Record<string, Handler> = {
   demo: () => { loadDemoData(); notify(); },
   reset: () => { if (confirm("Reset data voucher & foto?\nData yang dimuat di perangkat ini akan dihapus. Catatan tetap tersimpan.")) { resetData(); notify(); } },
   paste: () => importPaste($<HTMLTextAreaElement>("#paste")?.value ?? ""),
+  mopen: () => setMenu(true),
+  mclose: () => setMenu(false),
   menu: (el) => {
+    if (menuOpen) { menuOpen = false; renderMenu(); }
     const k = String(el.dataset.k);
     if (k === "data") { location.hash = "#/data"; return; }
     S.tab = k as "list" | "sum" | "qad";
@@ -162,7 +178,7 @@ function bind() {
     timer = setTimeout(() => { setFilters({ q: t.value.trim().toUpperCase() }); renderList(); }, 120);
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && S.drawer) closeDrawer();
+    if (e.key === "Escape") { if (menuOpen) setMenu(false); else if (S.drawer) closeDrawer(); }
     const row = (e.target as HTMLElement).closest<HTMLElement>("tr[data-act='open']");
     if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDrawer(String(row.dataset.no)); }
   });
