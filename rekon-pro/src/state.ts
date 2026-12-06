@@ -9,6 +9,7 @@ export interface Toast { msg: string; kind: "ok" | "warn" }
 export interface AppState {
   engine: Engine;
   view: "home" | "data";
+  tab: "list" | "sum" | "qad";
   me: Me;
   v: Voucher[];
   f: Photo[];
@@ -65,7 +66,7 @@ export function initState(engine: Engine) {
   const saved = jget<{ v?: Voucher[]; f?: Photo[]; at?: string; demo?: boolean }>(K.data, {});
   const me = jget<Me | null>(K.me, null);
   S = {
-    engine, view: location.hash === "#/data" ? "data" : "home",
+    engine, view: location.hash === "#/data" ? "data" : "home", tab: "list",
     me: me && me.role ? me : { role: "admin", group: "A", name: "Admin Gudang" },
     v: saved.v ?? [], f: saved.f ?? [], at: saved.at ?? "", demo: !!saved.demo,
     md: jget<DupMode>(K.md, "last"),

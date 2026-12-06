@@ -1,9 +1,10 @@
 # DEVELOPMENT STATUS (diperbarui 2026-12-06)
 
 ## Selesai & teruji
+- UI v5.1: kerangka sidebar/bar atas/tab bawah, tab Daftar/Ringkasan/Rekap QAD (lihat CHANGELOG).
 - Logika rekonsiliasi (Rust + TS) identik dengan v4. `npm test` 64 lulus, `cargo test` 11 lulus.
 - UI lengkap: impor Excel/CSV/tempel, filter, KPI, rekap QAD, catatan, ekspor CSV/TSV, peran.
-- E2E browser (Playwright) lulus di 320/390/768/1024/1280px. Skrip e2e belum ada di repo.
+- E2E browser (Playwright) lulus: 26 pemeriksaan desktop, 20 ponsel/tablet (320/390/768/1024px). Skrip e2e belum ada di repo.
 
 ## Belum / diketahui
 - **Rust/WASM belum pernah dikompilasi di sini** (sandbox tanpa target wasm32). Jalankan

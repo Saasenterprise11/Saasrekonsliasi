@@ -5,7 +5,7 @@ import {
   importPhotoFile, importVoucherFile, loadDemoData, resetData, saveNote, toast,
 } from "./state";
 import { exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
-import { dataView, drawerView, header, homeView, tableView, toastView } from "./ui/views";
+import { dataView, drawerView, homeView, shell, tableView, toastView } from "./ui/views";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel);
 
@@ -17,7 +17,7 @@ function mount() {
 function render() {
   const app = $("#app");
   if (!app) return;
-  app.innerHTML = `${header()}<main class="mx-auto max-w-7xl px-4 py-5 sm:py-6">${S.view === "data" ? dataView() : homeView()}</main>`;
+  app.innerHTML = shell(S.view === "data" ? dataView() : homeView());
   renderDrawer();
   renderToast();
 }
@@ -74,13 +74,14 @@ const ACT: Record<string, Handler> = {
   demo: () => { loadDemoData(); notify(); },
   reset: () => { if (confirm("Reset data voucher & foto?\nData yang dimuat di perangkat ini akan dihapus. Catatan tetap tersimpan.")) { resetData(); notify(); } },
   paste: () => importPaste($<HTMLTextAreaElement>("#paste")?.value ?? ""),
-  st: (el) => { setFilters({ st: S.filters.st === el.dataset.k ? "all" : String(el.dataset.k) }); notify(); },
+  vtab: (el) => { S.tab = (el.dataset.k as "list" | "sum" | "qad") ?? "list"; notify(); },
+  st: (el) => { setFilters({ st: S.filters.st === el.dataset.k ? "all" : String(el.dataset.k) }); S.tab = "list"; notify(); },
   im: (el) => { S.im = el.dataset.k === "n" ? "n" : "d"; notify(); },
-  item: (el) => { setFilters({ item: S.filters.item === el.dataset.item ? "" : String(el.dataset.item) }); notify(); },
+  item: (el) => { setFilters({ item: S.filters.item === el.dataset.item ? "" : String(el.dataset.item) }); S.tab = "list"; notify(); },
   seg: (el) => {
     const st = el.dataset.st;
     setFilters({ dt: String(el.dataset.dt), gr: S.me.role === "shift" ? "all" : String(el.dataset.gr), sh: String(el.dataset.sh), st: st === "all" || S.filters.st === st ? "all" : String(st) });
-    notify(); scrollToList();
+    S.tab = "list"; notify(); scrollToList();
   },
   clear: (el) => {
     const k = el.dataset.k;
@@ -134,7 +135,10 @@ const CHG: Record<string, (el: HTMLInputElement | HTMLSelectElement) => void> = 
 
 function bind() {
   document.addEventListener("click", (e) => {
-    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-act]");
+    const t = e.target as HTMLElement;
+    // tutup menu Ekspor bila klik di luar atau memilih salah satu aksinya
+    document.querySelectorAll<HTMLDetailsElement>("details.menu[open]").forEach((d) => { if (!d.contains(t) || t.closest("[data-act]")) d.open = false; });
+    const el = t.closest<HTMLElement>("[data-act]");
     if (el && ACT[el.dataset.act!]) void ACT[el.dataset.act!](el);
   });
   document.addEventListener("change", (e) => {
