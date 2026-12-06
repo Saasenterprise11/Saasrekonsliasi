@@ -101,3 +101,16 @@
 @media (prefers-reduced-motion: reduce) {
   #drawer, #scrim { transition: none; }
 }
+
+/* Layar sentuh: area sentuh 44px dan font 16px (mencegah zoom otomatis iOS) */
+@media (pointer: coarse) {
+  .btn, .inp, .hdr-inp, .seg > button { min-height: 44px; }
+  .btn-sm { min-height: 40px; }
+  [role="tab"], .tap { min-height: 44px; }
+  .tap { display: inline-flex; align-items: center; }
+  .inp, .hdr-inp, textarea, select, input { font-size: 16px; }
+}
+.safe-b { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+.safe-t { padding-top: env(safe-area-inset-top); }
+.no-sb { scrollbar-width: none; }
+.no-sb::-webkit-scrollbar { display: none; }

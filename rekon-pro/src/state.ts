@@ -70,7 +70,7 @@ export function initState(engine: Engine) {
     v: saved.v ?? [], f: saved.f ?? [], at: saved.at ?? "", demo: !!saved.demo,
     md: jget<DupMode>(K.md, "last"),
     rows: [], bad: [], outOfRange: 0, checks: [], vi: [], fi: [],
-    filters: defaultFilters(), im: "d", pg: 1, ps: 50,
+    filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
   };
