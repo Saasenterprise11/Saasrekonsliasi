@@ -58,24 +58,24 @@ export function shell(content: string): string {
     `<label class="sr-only" for="${id}">Peran</label><select id="${id}" class="${cls}" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`;
   const grpSel = (id: string, cls: string) =>
     me.role === "shift" ? `<label class="sr-only" for="${id}">Grup</label><select id="${id}" class="${cls}" data-chg="mygroup">${GROUPS.map((g) => `<option value="${g}"${g === me.group ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : "";
-  const mark = `<span class="grid size-7 shrink-0 place-items-center rounded-md bg-brand text-[13px] font-bold text-white">R</span>`;
+  const mark = `<span class="grid size-7 shrink-0 place-items-center rounded-md bg-brand text-[13px] font-bold text-[color:var(--on-brand)]">R</span>`;
   const side = (n: (typeof NAV)[number]) =>
-    `<a href="${n.href}" class="flex h-9 items-center gap-2.5 rounded-md px-3 text-[13px] font-medium ${view === n.id ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white"}" ${view === n.id ? 'aria-current="page"' : ""}>${icon(n.ic)}${n.label}</a>`;
+    `<a href="${n.href}" class="flex h-9 items-center gap-2.5 rounded-md px-3 text-[13px] font-medium ${view === n.id ? "bg-hover font-semibold text-ink" : "text-muted hover:bg-hover hover:text-ink"}" ${view === n.id ? 'aria-current="page"' : ""}>${icon(n.ic)}${n.label}</a>`;
   const top = (n: (typeof NAV)[number]) =>
-    `<a href="${n.href}" class="inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium ${view === n.id ? "bg-white/10 text-white" : "text-slate-400 hover:text-white"}" ${view === n.id ? 'aria-current="page"' : ""}>${n.label}</a>`;
+    `<a href="${n.href}" class="inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium ${view === n.id ? "bg-hover font-semibold text-ink" : "text-muted hover:text-ink"}" ${view === n.id ? 'aria-current="page"' : ""}>${n.label}</a>`;
   const bottom = (n: (typeof NAV)[number]) =>
     `<a href="${n.href}" class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium ${view === n.id ? "text-brand" : "text-muted"}" ${view === n.id ? 'aria-current="page"' : ""}>${icon(n.ic, "size-5")}${n.label}</a>`;
   return `<div class="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
-    <aside class="sticky top-0 hidden h-dvh flex-col bg-nav text-slate-300 lg:flex" aria-label="Navigasi">
-      <div class="flex h-14 items-center gap-2.5 px-5 text-white">${mark}<span class="text-sm font-semibold tracking-wide">REKON</span></div>
+    <aside class="sticky top-0 hidden h-dvh flex-col border-r border-line bg-nav text-ink-2 lg:flex" aria-label="Navigasi">
+      <div class="flex h-14 items-center gap-2.5 px-5 text-ink">${mark}<span class="text-sm font-semibold tracking-wide">REKON</span></div>
       <nav class="grid gap-0.5 px-3 py-2" aria-label="Menu utama">${NAV.map(side).join("")}</nav>
-      <div class="mt-auto grid gap-2 border-t border-white/10 p-4">
-        <span class="text-xs text-slate-400">Peran</span>${roleSel("role-lg", "hdr-inp")}${grpSel("grp-lg", "hdr-inp")}
-        <p id="engine" class="mt-1 text-xs text-slate-500">${wasm ? `Mesin: Rust · WASM v${esc(engine.version)}` : "Mesin: TypeScript"}</p>
+      <div class="mt-auto grid gap-2 border-t border-line p-4">
+        <span class="text-xs text-muted">Peran</span>${roleSel("role-lg", "hdr-inp")}${grpSel("grp-lg", "hdr-inp")}
+        <p id="engine" class="mt-1 text-xs text-faint">${wasm ? `Mesin: Rust · WASM v${esc(engine.version)}` : "Mesin: TypeScript"}</p>
       </div>
     </aside>
     <div class="min-w-0">
-      <header class="safe-t sticky top-0 z-30 bg-nav text-white lg:hidden"><div class="flex h-12 items-center gap-3 px-4 sm:px-6">
+      <header class="safe-t sticky top-0 z-30 border-b border-line bg-nav text-ink lg:hidden"><div class="flex h-12 items-center gap-3 px-4 sm:px-6">
         <a href="#/" class="flex items-center gap-2 text-sm font-semibold tracking-wide" aria-label="REKON">${mark}<span class="hidden sm:inline">REKON</span></a>
         <nav class="hidden gap-1 md:flex" aria-label="Menu utama">${NAV.map(top).join("")}</nav>
         <div class="ml-auto flex items-center gap-2">${roleSel("role", "hdr-inp h-9 max-w-36")}${grpSel("grp", "hdr-inp h-9 max-w-28")}</div>

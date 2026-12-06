@@ -29,35 +29,35 @@
   --color-st-or: var(--st-or);       --color-st-or-bg: var(--st-or-bg);
 }
 
-/* Tema SaaS enterprise: navy + indigo + slate */
+/* Tema SaaS enterprise industri: putih + abu netral, aksen grafit */
 :root {
   color-scheme: light;
-  --bg: #f1f4f9; --surface: #ffffff; --surface-2: #f8fafc; --hover: #eef2f7; --active: #e2e8f0;
-  --line: #e2e8f0; --line-strong: #cbd5e1;
-  --ink: #0f172a; --ink-2: #334155; --muted: #64748b; --faint: #94a3b8;
-  --brand: #4f46e5; --brand-600: #4338ca; --brand-50: #eef2ff;
-  --nav: #0f172a;
+  --bg: #f3f4f6; --surface: #ffffff; --surface-2: #f9fafb; --hover: #f3f4f6; --active: #e5e7eb;
+  --line: #e5e7eb; --line-strong: #d1d5db;
+  --ink: #111827; --ink-2: #374151; --muted: #6b7280; --faint: #9ca3af;
+  --brand: #1f2937; --brand-600: #111827; --brand-50: #eceef1; --on-brand: #ffffff;
+  --nav: #ffffff;
   --st-ok: #047857;  --st-ok-bg: #ecfdf5;
   --st-no: #be123c;  --st-no-bg: #fff1f2;
   --st-cl: #1d4ed8;  --st-cl-bg: #eff6ff;
   --st-wl: #b45309;  --st-wl-bg: #fffbeb;
-  --st-ocr: #475569; --st-ocr-bg: #f1f5f9;
+  --st-ocr: #4b5563; --st-ocr-bg: #f3f4f6;
   --st-or: #6d28d9;  --st-or-bg: #f5f3ff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #060b1f; --surface: #0d1530; --surface-2: #111b3a; --hover: #16224a; --active: #1d2b5c;
-    --line: #1b2750; --line-strong: #2a3a70;
-    --ink: #f1f5f9; --ink-2: #cbd5e1; --muted: #94a3b8; --faint: #64748b;
-    --brand: #818cf8; --brand-600: #a5b4fc; --brand-50: #1e2455;
-    --nav: #070d1f;
+    --bg: #0f1113; --surface: #171a1d; --surface-2: #1c2024; --hover: #22272c; --active: #2a3037;
+    --line: #2a3037; --line-strong: #3a424b;
+    --ink: #f3f4f6; --ink-2: #d1d5db; --muted: #9ca3af; --faint: #6b7280;
+    --brand: #e5e7eb; --brand-600: #f9fafb; --brand-50: #262b31; --on-brand: #111827;
+    --nav: #121417;
     --st-ok: #34d399;  --st-ok-bg: #062e24;
     --st-no: #fb7185;  --st-no-bg: #3b0f1d;
     --st-cl: #60a5fa;  --st-cl-bg: #0d2347;
     --st-wl: #fbbf24;  --st-wl-bg: #3a2a08;
-    --st-ocr: #94a3b8; --st-ocr-bg: #182037;
+    --st-ocr: #9ca3af; --st-ocr-bg: #22272c;
     --st-or: #a78bfa;  --st-or-bg: #271b52;
   }
 }
@@ -75,9 +75,8 @@
   .btn {
     @apply inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-ink-2 transition-colors hover:bg-hover active:bg-active disabled:pointer-events-none disabled:opacity-40;
   }
-  .btn-primary { @apply border-transparent bg-brand text-white hover:bg-brand-600 hover:text-white active:bg-brand-600; }
-  .hdr-inp { @apply h-9 rounded-md border px-3 text-[13px] text-white; background: rgb(255 255 255 / .08); border-color: rgb(255 255 255 / .16); }
-  .hdr-inp option { color: #0f172a; background: #fff; }
+  .btn-primary { @apply border-transparent bg-brand text-[color:var(--on-brand)] hover:bg-brand-600 hover:text-[color:var(--on-brand)] active:bg-brand-600; }
+  .hdr-inp { @apply h-9 rounded-md border border-line bg-surface px-3 text-[13px] text-ink; }
   .btn-danger { @apply text-st-no; }
   .btn-sm { @apply h-8 px-2.5 text-xs; }
   .inp {

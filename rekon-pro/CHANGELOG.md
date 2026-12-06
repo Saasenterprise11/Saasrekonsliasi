@@ -9,6 +9,9 @@
 - Skrip uji responsif `tools/e2e-responsive.py` (390/820/1366px; butuh `vite --port 5199` + Playwright).
 - Perbaikan: bayangan panel detail bocor saat tertutup; "0%" untuk persentase kecil kini "<1%".
 
+## 5.2.0 — 2026-12-07
+- Tema baru: putih + abu netral dengan aksen grafit (industri/enterprise). Sidebar dan header kini terang; mode gelap abu arang. Warna status (hijau/merah/biru/oranye) tetap.
+
 ## 5.1.1 — 2026-12-07
 - Catatan: dropdown "Isi cepat catatan" (5 pilihan umum), mengurangi mengetik di ponsel.
 - Perbaikan bug: ketukan pertama pada baris/tombol hilang setelah mengetik di kolom cari (render ulang saat blur dihapus).
