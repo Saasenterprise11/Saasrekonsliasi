@@ -9,6 +9,9 @@
 - Skrip uji responsif `tools/e2e-responsive.py` (390/820/1366px; butuh `vite --port 5199` + Playwright).
 - Perbaikan: bayangan panel detail bocor saat tertutup; "0%" untuk persentase kecil kini "<1%".
 
+## 5.3.0 — 2026-12-07
+- Tema ala AppSheet/Material: latar putih murni, garis tipis, teks #202124, satu aksen biru (#1a73e8); status memakai palet Google. Mode gelap menyesuaikan.
+
 ## 5.2.0 — 2026-12-07
 - Tema baru: putih + abu netral dengan aksen grafit (industri/enterprise). Sidebar dan header kini terang; mode gelap abu arang. Warna status (hijau/merah/biru/oranye) tetap.
 

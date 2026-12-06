@@ -2,7 +2,7 @@
 
 /* Token tema → utilitas Tailwind (bg-surface, text-muted, bg-st-ok-bg, ...). */
 @theme inline {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Google Sans", Roboto, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 
   --color-bg: var(--bg);
@@ -29,42 +29,42 @@
   --color-st-or: var(--st-or);       --color-st-or-bg: var(--st-or-bg);
 }
 
-/* Tema SaaS enterprise industri: putih + abu netral, aksen grafit */
+/* Tema bersih ala AppSheet/Material: putih murni, garis tipis, satu aksen biru */
 :root {
   color-scheme: light;
-  --bg: #f3f4f6; --surface: #ffffff; --surface-2: #f9fafb; --hover: #f3f4f6; --active: #e5e7eb;
-  --line: #e5e7eb; --line-strong: #d1d5db;
-  --ink: #111827; --ink-2: #374151; --muted: #6b7280; --faint: #9ca3af;
-  --brand: #1f2937; --brand-600: #111827; --brand-50: #eceef1; --on-brand: #ffffff;
-  --nav: #ffffff;
-  --st-ok: #047857;  --st-ok-bg: #ecfdf5;
-  --st-no: #be123c;  --st-no-bg: #fff1f2;
-  --st-cl: #1d4ed8;  --st-cl-bg: #eff6ff;
-  --st-wl: #b45309;  --st-wl-bg: #fffbeb;
-  --st-ocr: #4b5563; --st-ocr-bg: #f3f4f6;
-  --st-or: #6d28d9;  --st-or-bg: #f5f3ff;
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #f8f9fa; --hover: #f1f3f4; --active: #e8eaed;
+  --line: #e8eaed; --line-strong: #dadce0;
+  --ink: #202124; --ink-2: #3c4043; --muted: #5f6368; --faint: #80868b;
+  --brand: #1a73e8; --brand-600: #1557b0; --brand-50: #e8f0fe; --on-brand: #ffffff;
+  --nav: #f8f9fa;
+  --st-ok: #188038;  --st-ok-bg: #e6f4ea;
+  --st-no: #d93025;  --st-no-bg: #fce8e6;
+  --st-cl: #1a73e8;  --st-cl-bg: #e8f0fe;
+  --st-wl: #b06000;  --st-wl-bg: #fef7e0;
+  --st-ocr: #5f6368; --st-ocr-bg: #f1f3f4;
+  --st-or: #9334e6;  --st-or-bg: #f3e8fd;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #0f1113; --surface: #171a1d; --surface-2: #1c2024; --hover: #22272c; --active: #2a3037;
-    --line: #2a3037; --line-strong: #3a424b;
-    --ink: #f3f4f6; --ink-2: #d1d5db; --muted: #9ca3af; --faint: #6b7280;
-    --brand: #e5e7eb; --brand-600: #f9fafb; --brand-50: #262b31; --on-brand: #111827;
-    --nav: #121417;
-    --st-ok: #34d399;  --st-ok-bg: #062e24;
-    --st-no: #fb7185;  --st-no-bg: #3b0f1d;
-    --st-cl: #60a5fa;  --st-cl-bg: #0d2347;
-    --st-wl: #fbbf24;  --st-wl-bg: #3a2a08;
-    --st-ocr: #9ca3af; --st-ocr-bg: #22272c;
-    --st-or: #a78bfa;  --st-or-bg: #271b52;
+    --bg: #202124; --surface: #292a2d; --surface-2: #2d2e31; --hover: #35363a; --active: #3c4043;
+    --line: #3c4043; --line-strong: #5f6368;
+    --ink: #e8eaed; --ink-2: #bdc1c6; --muted: #9aa0a6; --faint: #80868b;
+    --brand: #8ab4f8; --brand-600: #aecbfa; --brand-50: #1f3049; --on-brand: #202124;
+    --nav: #292a2d;
+    --st-ok: #81c995;  --st-ok-bg: #1e3a29;
+    --st-no: #f28b82;  --st-no-bg: #442321;
+    --st-cl: #8ab4f8;  --st-cl-bg: #1f3049;
+    --st-wl: #fdd663;  --st-wl-bg: #3d3216;
+    --st-ocr: #9aa0a6; --st-ocr-bg: #35363a;
+    --st-or: #d7aefb;  --st-or-bg: #34234b;
   }
 }
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { @apply bg-bg font-sans text-[14px] text-ink antialiased; }
+  body { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; @apply bg-bg font-sans text-[14px] text-ink antialiased; }
   button { @apply cursor-pointer; }
   :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 }
@@ -73,14 +73,14 @@
   .num { font-variant-numeric: tabular-nums; }
   .card { @apply rounded-lg border border-line bg-surface; }
   .btn {
-    @apply inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 text-[13px] font-medium text-ink-2 transition-colors hover:bg-hover active:bg-active disabled:pointer-events-none disabled:opacity-40;
+    @apply inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink-2 transition-colors hover:bg-hover active:bg-active disabled:pointer-events-none disabled:opacity-40;
   }
   .btn-primary { @apply border-transparent bg-brand text-[color:var(--on-brand)] hover:bg-brand-600 hover:text-[color:var(--on-brand)] active:bg-brand-600; }
-  .hdr-inp { @apply h-9 rounded-md border border-line bg-surface px-3 text-[13px] text-ink; }
+  .hdr-inp { @apply h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] text-ink; }
   .btn-danger { @apply text-st-no; }
   .btn-sm { @apply h-8 px-2.5 text-xs; }
   .inp {
-    @apply h-9 rounded-md border border-line bg-surface px-3 text-[13px] text-ink placeholder:text-faint;
+    @apply h-9 rounded-md border border-line-strong bg-surface px-3 text-[13px] text-ink placeholder:text-faint;
   }
   .badge { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium; }
   .badge::before { content: ""; @apply size-1.5 rounded-full bg-current opacity-80; }
