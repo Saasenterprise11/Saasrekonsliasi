@@ -128,3 +128,18 @@
 #mscrim.on { opacity: 1; pointer-events: auto; }
 @media (min-width: 1024px) { #mpanel, #mscrim { display: none; } }
 @media (prefers-reduced-motion: reduce) { #mpanel, #mscrim { transition: none; } }
+
+/* Penanda status di tepi kiri baris: hanya yang perlu perhatian (OK transparan) */
+[data-st] { --sc: var(--faint); }
+[data-st="ok"] { --sc: transparent; }
+[data-st="no"] { --sc: var(--st-no); }
+[data-st="cl"] { --sc: var(--st-cl); }
+[data-st="wl"] { --sc: var(--st-wl); }
+[data-st="ocr"] { --sc: var(--st-ocr); }
+[data-st="or"] { --sc: var(--st-or); }
+li.sbar, tr.sbar > td:first-child { box-shadow: inset 3px 0 0 var(--sc); }
+tr.sbar > td:first-child { padding-left: 0.875rem; }
+tr[data-act] { transition: background-color 0.12s ease; }
+tr[data-act]:focus-visible { outline-offset: -2px; background: var(--hover); }
+th { letter-spacing: 0.01em; }
+::selection { background: var(--brand-50); }

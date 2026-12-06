@@ -93,9 +93,9 @@ export function shell(content: string): string {
 // --------------------------------------------------------------------- data
 
 export function dataView(): string {
-  const dz = (id: string, ok: boolean, title: string, a: string, b: string) =>
+  const dz = (id: string, n: number, ok: boolean, title: string, a: string, b: string) =>
     `<label for="${id}" class="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed p-3.5 hover:bg-hover ${ok ? "border-st-ok/60 bg-st-ok-bg/40" : "border-line-strong"}">
-      <span class="grid size-9 shrink-0 place-items-center rounded-md ${ok ? "bg-st-ok-bg text-st-ok" : "bg-hover text-muted"}">${icon(ok ? "check" : "file")}</span>
+      <span class="grid size-9 shrink-0 place-items-center rounded-md ${ok ? "bg-st-ok-bg text-st-ok" : "bg-hover text-muted"}">${ok ? icon("check") : `<b class="text-sm">${n}</b>`}</span>
       <span class="min-w-0"><b class="block text-sm">${title}</b><span class="block text-xs text-muted">${ok ? a : b}</span></span></label>`;
   const waitV = S.v.length && !S.f.length;
   const waitF = S.f.length && !S.v.length;
@@ -111,8 +111,8 @@ export function dataView(): string {
     `<button class="btn" data-act="demo">Muat data contoh</button>${S.v.length || S.f.length ? `<button class="btn btn-danger" data-act="reset">Reset data</button>` : ""}`)}
   <div class="card p-4">
     <div class="grid gap-3 sm:grid-cols-2">
-      ${dz("fv", S.v.length > 0, "Laporan Voucher", `${fmt(S.v.length)} voucher dimuat`, "Pilih file .xlsx dari WMS")}
-      ${dz("ff", S.f.length > 0, "Rekap Foto", `${fmt(S.f.length)} baris foto dimuat`, "Pilih .xlsx / .csv (Nama Foto, Total Count)")}
+      ${dz("fv", 1, S.v.length > 0, "Laporan Voucher", `${fmt(S.v.length)} voucher dimuat`, "Pilih file .xlsx dari WMS")}
+      ${dz("ff", 2, S.f.length > 0, "Rekap Foto", `${fmt(S.f.length)} baris foto dimuat`, "Pilih .xlsx / .csv (Nama Foto, Total Count)")}
     </div>
     <input id="fv" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-v"><input id="ff" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-f">
     ${S.busy ? `<p class="mt-3 flex items-center gap-2 text-sm text-muted" role="status"><span class="spin"></span>Membaca file…</p>` : ""}
@@ -138,14 +138,14 @@ export function homeView(): string {
     <div class="absolute right-0 z-20 mt-1 w-52 rounded-md border border-line bg-surface py-1 shadow-md"><button class="${mi}" data-act="lori">Lori tanpa foto</button><button class="${mi}" data-act="copy">Salin hasil (Sheet/Excel)</button>${isLead(me) ? `<button class="${mi}" data-act="csv">Ekspor CSV</button>` : ""}</div></details>` : "";
   let h = pageHead("Rekonsiliasi voucher",
     me.role === "shift" ? `Voucher Grup ${esc(me.group)}: qty WMS dibandingkan hasil counting foto.` : "Qty voucher WMS dibandingkan hasil counting foto.",
-    `<a class="btn btn-primary" href="#/data">Import data</a>${menu}`);
+    `<a class="btn ${ready ? "" : "btn-primary"}" href="#/data">Import data</a>${menu}`);
   if (me.role === "shift") {
     const n = S.rows.filter((r) => r.gr === me.group && r.tgl === todayISO()).length;
     h += `<div class="mb-3 flex gap-3 rounded-md border border-line bg-surface-2 p-3 text-[13px]" role="status"><div class="min-w-0"><b>Shift hari ini · ${fD(todayISO())} · Grup ${esc(me.group)}</b><div class="text-muted">${n ? `${fmt(n)} voucher hari ini. Data hari sebelumnya tidak ditampilkan.` : "Belum ada voucher hari ini. Tampilan terisi setelah data hari ini diimpor; data hari sebelumnya tidak ditampilkan."}</div></div></div>`;
   }
 
   if (!ready) {
-    return h + `<div class="card p-8 text-center text-[13px] text-muted"><b class="block text-sm text-ink">Data belum dimuat</b><span class="mt-1 block">Muat laporan voucher dan rekap foto di menu <a class="font-semibold text-brand" href="#/data">Data</a>.</span></div>`;
+    return h + `<div class="card grid place-items-center gap-3 px-6 py-12 text-center"><span class="grid size-12 place-items-center rounded-full bg-brand-50 text-brand">${icon("file", "size-6")}</span><div><b class="block text-base text-ink">Belum ada data untuk direkonsiliasi</b><span class="mx-auto mt-1 block max-w-sm text-[13px] text-muted">Muat laporan voucher dari WMS dan rekap foto Counthings. Hasil tampil otomatis setelah keduanya masuk.</span></div><div class="flex flex-wrap justify-center gap-2"><a class="btn btn-primary" href="#/data">Import data</a><button class="btn" data-act="demo">Coba data contoh</button></div></div>`;
   }
 
   h += `<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">${S.demo ? `<span class="badge bg-st-wl-bg text-st-wl">DATA CONTOH</span><span class="text-muted">Bukan data asli.</span>` : `<span class="badge bg-st-ok-bg text-st-ok">Data aktif</span>`}
@@ -160,7 +160,7 @@ export function homeView(): string {
     return `<${tag} class="bg-surface p-3.5 text-left ${k ? "hover:bg-hover" : ""}" ${k ? `data-act="st" data-k="${k}"` : ""}><div class="text-xs text-muted">${label}</div><div class="num mt-0.5 text-[22px] font-semibold leading-7">${val}</div><div class="mt-0.5 text-xs text-muted">${sub}</div></${tag}>`;
   };
   h += `<div class="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4">
-    ${kpi("Tingkat kesesuaian", pctS(K.pct), `${fmt(K.ok)} dari ${fmt(K.total)} voucher sesuai`, "ok")}
+    ${kpi("Tingkat kesesuaian", `<span class="text-st-ok">${pctS(K.pct)}</span>`, `<span class="mb-1.5 block h-1 overflow-hidden rounded-full bg-hover"><i class="block h-full rounded-full bg-st-ok" style="width:${Math.min(100, Math.max(0, Math.round(K.total ? (K.ok / K.total) * 100 : 0)))}%"></i></span>${fmt(K.ok)} dari ${fmt(K.total)} voucher sesuai`, "ok")}
     ${kpi("Voucher / Foto", `${fmt(K.total)} / ${fmt(K.withPhoto)}`, K.total - K.withPhoto ? `<span class="text-st-no">${fmt(K.total - K.withPhoto)} belum ada foto</span>` : "Semua ada foto", "no")}
     ${kpi("Qty WMS → Count foto", `${fmt(K.qty)}<span class="text-sm font-normal text-muted"> → ${fmt(K.count)}</span>`, `<span class="${dcls(K.selisih)}">Selisih ${sgn(K.selisih)}</span> · tanpa foto ${fmt(K.noPhotoQty)}`)}
     ${kpi("Perlu tindak lanjut", `<span class="${K.followUp ? "text-st-no" : ""}">${fmt(K.followUp)}</span>`, `${fmt(K.checked)} sudah dicek`, "fu")}</div>`;
@@ -261,17 +261,17 @@ export function tableView(): string {
   const mark = (r: Row) => (notes[r.no]?.done ? ` · <span class="text-st-ok">✓ sudah dicek</span>` : notes[r.no]?.note ? " · catatan" : "");
   const pg = (k: string, label: string, dis: boolean) => `<button class="btn btn-sm" data-act="pg" data-k="${k}"${dis ? " disabled" : ""}>${label}</button>`;
   return `<div class="card overflow-hidden"><div class="hidden overflow-x-auto md:block"><table class="w-full"><thead><tr><th>Voucher</th><th>No Lori</th><th class="hidden lg:table-cell">PIC</th><th class="hidden lg:table-cell">Tanggal</th><th class="hidden lg:table-cell">Grup · Shift</th><th class="text-right">WMS</th><th class="text-right">Count</th><th class="text-right">Selisih</th><th>Keterangan</th></tr></thead><tbody>
-  ${s.map((r) => `<tr class="cursor-pointer hover:bg-hover" tabindex="0" data-act="open" data-no="${esc(r.no)}"><td><div class="font-mono font-semibold">${esc(r.no)}</div><div class="max-w-64 truncate text-xs text-muted">${esc(r.item ? shortItem(r.item) : "Foto tanpa voucher")}${r.dup ? ` · <span class="text-st-no">foto ganda ×${r.n}</span>` : ""}${mark(r)}</div></td>
+  ${s.map((r) => `<tr class="sbar cursor-pointer hover:bg-hover" data-st="${r.st}" tabindex="0" data-act="open" data-no="${esc(r.no)}"><td><div class="font-mono font-semibold">${esc(r.no)}</div><div class="max-w-64 truncate text-xs text-muted">${esc(r.item ? shortItem(r.item) : "Foto tanpa voucher")}${r.dup ? ` · <span class="text-st-no">foto ganda ×${r.n}</span>` : ""}${mark(r)}</div></td>
     <td class="font-mono">${r.lo ? esc(r.lo) : "–"}</td><td class="hidden font-mono lg:table-cell">${r.pic ? esc(r.pic) : "–"}</td><td class="num hidden whitespace-nowrap lg:table-cell">${r.tgl ? fD(r.tgl) : "–"}</td><td class="hidden lg:table-cell">${r.gr ? `${esc(r.gr)} · ${esc(r.sh)}` : "–"}</td>
     <td class="num text-right">${r.qty == null ? "–" : fmt(r.qty)}</td><td class="num text-right">${r.cnt == null ? "–" : fmt(r.cnt)}</td><td class="num text-right ${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</td><td>${badge(r.st)}</td></tr>`).join("")}
   </tbody></table></div>
-  <ul class="divide-y divide-line md:hidden">${s.map((r) => `<li><button class="grid w-full gap-1.5 p-3 text-left active:bg-hover" data-act="open" data-no="${esc(r.no)}">
+  <ul class="divide-y divide-line md:hidden">${s.map((r) => `<li class="sbar" data-st="${r.st}"><button class="grid w-full gap-1.5 p-3 text-left active:bg-hover" data-act="open" data-no="${esc(r.no)}">
     <span class="flex items-center justify-between gap-2"><span class="font-mono text-base font-bold">${esc(r.no)}</span>${badge(r.st)}</span>
     <span class="text-xs text-muted">${esc(r.item ? shortItem(r.item) : "Foto tanpa voucher")}${r.lo ? ` · ${esc(r.lo)}` : ""}${r.gr ? ` · Grup ${esc(r.gr)} · Shift ${esc(r.sh)}` : ""}${r.dup ? ` · <span class="text-st-no">foto ganda ×${r.n}</span>` : ""}${mark(r)}</span>
     <span class="grid grid-cols-3 gap-2 text-xs"><span><span class="block text-muted">WMS</span><b class="num text-sm">${r.qty == null ? "–" : fmt(r.qty)}</b></span><span><span class="block text-muted">Count</span><b class="num text-sm">${r.cnt == null ? "–" : fmt(r.cnt)}</b></span><span><span class="block text-muted">Selisih</span><b class="num text-sm ${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</b></span></span></button></li>`).join("")}</ul>
   <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2 text-sm"><span class="num text-muted">Menampilkan <b class="text-ink">${fmt((S.pg - 1) * ps + 1)}–${fmt((S.pg - 1) * ps + s.length)}</b> dari <b class="text-ink">${fmt(a.length)}</b> voucher</span>
     <div class="flex flex-wrap items-center gap-2"><select class="inp h-8" data-chg="ps" aria-label="Baris per halaman">${[25, 50, 100, 200].map((n) => `<option value="${n}"${n === ps ? " selected" : ""}>${n} / halaman</option>`).join("")}</select>
-    ${pc > 1 ? `${pg("first", "«", S.pg === 1)}${pg("prev", "‹ Sebelumnya", S.pg === 1)}<span class="num font-semibold">${S.pg} / ${pc}</span>${pg("next", "Berikutnya ›", S.pg === pc)}${pg("last", "»", S.pg === pc)}` : ""}</div></div></div>`;
+    ${pc > 1 ? `${pg("first", "«", S.pg === 1)}${pg("prev", "‹<span class=\"hidden sm:inline\"> Sebelumnya</span>", S.pg === 1)}<span class="num font-semibold">${S.pg} / ${pc}</span>${pg("next", "<span class=\"hidden sm:inline\">Berikutnya </span>›", S.pg === pc)}${pg("last", "»", S.pg === pc)}` : ""}</div></div></div>`;
 }
 
 // ------------------------------------------------------------------- drawer

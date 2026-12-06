@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 5.7.0 — 2026-12-07
+- Penanda warna status di tepi kiri baris voucher (tabel dan daftar ponsel); status OK tidak diberi warna agar yang bermasalah menonjol.
+- KPI "Tingkat kesesuaian" kini punya progress bar dan warna hijau.
+- Empty state yang jelas: ikon, penjelasan, tombol "Import data" dan "Coba data contoh".
+- Halaman Data: langkah bernomor 1 dan 2 pada kotak impor.
+- Satu aksi utama per layar: "Import data" jadi tombol sekunder bila data sudah dimuat.
+- Paginasi ringkas di ponsel (‹ ›), fokus baris tabel lebih jelas untuk keyboard.
+
 ## 5.1.0 — 2026-12-07
 - Desain ulang UI ke gaya enterprise yang datar: tanpa gradasi, bayangan, dan ikon dekoratif.
 - Kerangka aplikasi: sidebar (≥1024px), bar atas + menu (tablet), bar atas + tab bawah (ponsel).
