@@ -46,17 +46,17 @@ const panel = (title: string, sub: string, body: string, right = "") =>
 export function header(): string {
   const { me, engine, view } = S;
   const nav = (id: "home" | "data", label: string) =>
-    `<a href="#/${id === "home" ? "" : "data"}" class="rounded-lg px-3 py-1.5 text-sm font-medium ${view === id ? "bg-brand-50 text-brand" : "text-ink-2 hover:bg-hover"}" ${view === id ? 'aria-current="page"' : ""}>${label}</a>`;
+    `<a href="#/${id === "home" ? "" : "data"}" class="rounded-lg px-3 py-1.5 text-sm font-medium ${view === id ? "bg-white/15 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}" ${view === id ? 'aria-current="page"' : ""}>${label}</a>`;
   const wasm = engine.kind === "rust-wasm";
-  return `<header class="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
+  return `<header class="sticky top-0 z-30 border-b border-white/10 text-white shadow-md" style="background:linear-gradient(90deg,var(--nav-a),var(--nav-b))">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
-      <a href="#/" class="flex items-center gap-2 font-bold tracking-tight"><span class="grid size-8 place-items-center rounded-lg bg-brand text-sm text-white">R</span><span>REKON</span></a>
+      <a href="#/" class="flex items-center gap-2 font-bold tracking-tight"><span class="grid size-8 place-items-center rounded-lg text-sm text-white shadow" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">R</span><span>REKON</span></a>
       <nav class="flex gap-1" aria-label="Menu utama">${nav("home", "Rekonsiliasi")}${nav("data", "Data")}</nav>
       <div class="ml-auto flex flex-wrap items-center gap-2">
-        <span class="hidden items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-muted sm:inline-flex" title="Mesin perhitungan yang aktif">${icon("chip", "size-3.5")}${wasm ? `Rust · WASM v${esc(engine.version)}` : "TypeScript (cadangan)"}</span>
+        <span class="hidden items-center gap-1.5 rounded-full border border-white/15 px-2.5 py-1 text-xs text-slate-300 sm:inline-flex" title="Mesin perhitungan yang aktif">${icon("chip", "size-3.5")}${wasm ? `Rust · WASM v${esc(engine.version)}` : "TypeScript (cadangan)"}</span>
         <label class="sr-only" for="role">Peran</label>
-        <select id="role" class="inp" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>
-        ${me.role === "shift" ? `<label class="sr-only" for="grp">Grup</label><select id="grp" class="inp" data-chg="mygroup">${GROUPS.map((g) => `<option value="${g}"${g === me.group ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : ""}
+        <select id="role" class="hdr-inp" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>
+        ${me.role === "shift" ? `<label class="sr-only" for="grp">Grup</label><select id="grp" class="hdr-inp" data-chg="mygroup">${GROUPS.map((g) => `<option value="${g}"${g === me.group ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : ""}
       </div>
     </div></header>`;
 }
@@ -135,7 +135,7 @@ export function homeView(): string {
 
   const K = kpis(rows, me, f, notes);
   const kpi = (label: string, val: string, sub: string, act = "", k = "") =>
-    `<${act ? "button" : "div"} class="card flex flex-col items-start justify-start p-4 text-left ${act ? "transition hover:bg-hover" : ""}" ${act ? `data-act="${act}" data-k="${k}"` : ""}><div class="text-xs font-medium text-muted">${label}</div><div class="num mt-1 text-2xl font-bold">${val}</div><div class="mt-1 text-xs text-muted">${sub}</div></${act ? "button" : "div"}>`;
+    `<${act ? "button" : "div"} class="card card-kpi flex flex-col items-start justify-start p-4 text-left ${act ? "transition hover:bg-hover" : ""}" ${act ? `data-act="${act}" data-k="${k}"` : ""}><div class="text-xs font-medium text-muted">${label}</div><div class="num mt-1 text-2xl font-bold">${val}</div><div class="mt-1 text-xs text-muted">${sub}</div></${act ? "button" : "div"}>`;
   h += `<div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
     ${kpi("Tingkat kesesuaian", pctS(K.pct), `${fmt(K.ok)} dari ${fmt(K.total)} voucher sesuai`, "st", "ok")}
     ${kpi("Voucher / Foto", `${fmt(K.total)} / ${fmt(K.withPhoto)}`, K.total - K.withPhoto ? `<span class="text-st-no">${fmt(K.total - K.withPhoto)} voucher belum ada foto</span>` : "Semua voucher ada foto", "st", "no")}
