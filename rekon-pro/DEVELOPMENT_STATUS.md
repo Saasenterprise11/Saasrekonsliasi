@@ -1,0 +1,24 @@
+# DEVELOPMENT STATUS (diperbarui 2026-12-06)
+
+## Selesai & teruji
+- Logika rekonsiliasi (Rust + TS) identik dengan v4. `npm test` 64 lulus, `cargo test` 11 lulus.
+- UI lengkap: impor Excel/CSV/tempel, filter, KPI, rekap QAD, catatan, ekspor CSV/TSV, peran.
+- E2E browser (Playwright) lulus di 320/390/768/1024/1280px. Skrip e2e belum ada di repo.
+
+## Belum / diketahui
+- **Rust/WASM belum pernah dikompilasi di sini** (sandbox tanpa target wasm32). Jalankan
+  `npm run build:wasm` lalu cek lencana header "Rust · WASM".
+- Situs `gh-pages` memakai mesin TypeScript. Publikasi manual: `npm run build`, push `dist/`.
+- GitHub Pages harus diaktifkan di Settings → Pages (branch `gh-pages`, root).
+- Tidak ada backend/auth/RLS: lihat "Target SaaS" di ARCHITECTURE.md.
+- CI: `.github/workflows/ci.yml` (jika ada di repo) menjalankan tsc, vitest, build, cargo test.
+
+## Langkah berikut (urutan)
+1. Pilih proyek Supabase; buat skema + RLS (migrasi) + tes kebijakan.
+2. Supabase Auth (email), tabel `memberships` menggantikan pemilih peran.
+3. Impor ke Postgres + tarik data per organisasi; Storage untuk lampiran bila perlu.
+4. Deploy Vercel (env publik saja) + CI/CD.
+5. Pertahankan v4 dan fitur lama; tambahkan login/PIN-setara lewat Supabase Auth.
+
+## Keamanan
+Token GitHub pernah ditempel di chat: wajib dicabut. Jangan commit `.env` / service-role key.

@@ -4,6 +4,8 @@ Rekonsiliasi voucher WMS vs foto Counthings. Versi baru dari `Rekon Enterprise v
 dengan kombinasi **Rust (WebAssembly)** + **TypeScript** + **Tailwind CSS v4** + **Vite**.
 Aturan bisnisnya sama persis dengan `LOGIC.txt.md` di folder induk.
 
+Dokumen lanjutan: [ARCHITECTURE.md](ARCHITECTURE.md) · [CHANGELOG.md](CHANGELOG.md) · [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)
+
 ## Arsitektur
 
 | Lapisan | Isi |
