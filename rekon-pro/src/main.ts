@@ -74,6 +74,12 @@ const ACT: Record<string, Handler> = {
   demo: () => { loadDemoData(); notify(); },
   reset: () => { if (confirm("Reset data voucher & foto?\nData yang dimuat di perangkat ini akan dihapus. Catatan tetap tersimpan.")) { resetData(); notify(); } },
   paste: () => importPaste($<HTMLTextAreaElement>("#paste")?.value ?? ""),
+  menu: (el) => {
+    const k = String(el.dataset.k);
+    if (k === "data") { location.hash = "#/data"; return; }
+    S.tab = k as "list" | "sum" | "qad";
+    if (S.view !== "home") location.hash = "#/"; else notify();
+  },
   vtab: (el) => { S.tab = (el.dataset.k as "list" | "sum" | "qad") ?? "list"; notify(); },
   st: (el) => { setFilters({ st: S.filters.st === el.dataset.k ? "all" : String(el.dataset.k) }); S.tab = "list"; notify(); },
   im: (el) => { S.im = el.dataset.k === "n" ? "n" : "d"; notify(); },

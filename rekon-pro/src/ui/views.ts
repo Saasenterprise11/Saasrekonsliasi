@@ -45,44 +45,32 @@ const panel = (title: string, sub: string, body: string, right = "") =>
 
 // -------------------------------------------------------------------- shell
 
-const NAV: { id: "home" | "data"; label: string; href: string; ic: IconName }[] = [
-  { id: "home", label: "Rekonsiliasi", href: "#/", ic: "grid" },
-  { id: "data", label: "Data", href: "#/data", ic: "db" },
+
+/** Kerangka ala AppSheet: bar atas dengan menu tab (Daftar · Ringkasan · Rekap QAD · Data) di semua ukuran layar. */
+const MENU: { id: "list" | "sum" | "qad" | "data"; label: string; ic: IconName }[] = [
+  { id: "list", label: "Daftar voucher", ic: "list" },
+  { id: "sum", label: "Ringkasan", ic: "chart" },
+  { id: "qad", label: "Rekap QAD", ic: "table" },
+  { id: "data", label: "Data", ic: "db" },
 ];
 
-/** Kerangka: sidebar (≥1024px), bar atas + menu (tablet), bar atas + tab bawah (ponsel). */
 export function shell(content: string): string {
   const { me, engine, view } = S;
   const wasm = engine.kind === "rust-wasm";
-  const roleSel = (id: string, cls: string) =>
-    `<label class="sr-only" for="${id}">Peran</label><select id="${id}" class="${cls}" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`;
-  const grpSel = (id: string, cls: string) =>
-    me.role === "shift" ? `<label class="sr-only" for="${id}">Grup</label><select id="${id}" class="${cls}" data-chg="mygroup">${GROUPS.map((g) => `<option value="${g}"${g === me.group ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : "";
-  const mark = `<span class="grid size-7 shrink-0 place-items-center rounded-md bg-brand text-[13px] font-bold text-[color:var(--on-brand)]">R</span>`;
-  const side = (n: (typeof NAV)[number]) =>
-    `<a href="${n.href}" class="flex h-9 items-center gap-2.5 rounded-md px-3 text-[13px] font-medium ${view === n.id ? "bg-hover font-semibold text-ink" : "text-muted hover:bg-hover hover:text-ink"}" ${view === n.id ? 'aria-current="page"' : ""}>${icon(n.ic)}${n.label}</a>`;
-  const top = (n: (typeof NAV)[number]) =>
-    `<a href="${n.href}" class="inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium ${view === n.id ? "bg-hover font-semibold text-ink" : "text-muted hover:text-ink"}" ${view === n.id ? 'aria-current="page"' : ""}>${n.label}</a>`;
-  const bottom = (n: (typeof NAV)[number]) =>
-    `<a href="${n.href}" class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium ${view === n.id ? "text-brand" : "text-muted"}" ${view === n.id ? 'aria-current="page"' : ""}>${icon(n.ic, "size-5")}${n.label}</a>`;
-  return `<div class="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
-    <aside class="sticky top-0 hidden h-dvh flex-col border-r border-line bg-nav text-ink-2 lg:flex" aria-label="Navigasi">
-      <div class="flex h-14 items-center gap-2.5 px-5 text-ink">${mark}<span class="text-sm font-semibold tracking-wide">REKON</span></div>
-      <nav class="grid gap-0.5 px-3 py-2" aria-label="Menu utama">${NAV.map(side).join("")}</nav>
-      <div class="mt-auto grid gap-2 border-t border-line p-4">
-        <span class="text-xs text-muted">Peran</span>${roleSel("role-lg", "hdr-inp")}${grpSel("grp-lg", "hdr-inp")}
-        <p id="engine" class="mt-1 text-xs text-faint">${wasm ? `Mesin: Rust · WASM v${esc(engine.version)}` : "Mesin: TypeScript"}</p>
-      </div>
-    </aside>
-    <div class="min-w-0">
-      <header class="safe-t sticky top-0 z-30 border-b border-line bg-nav text-ink lg:hidden"><div class="flex h-12 items-center gap-3 px-4 sm:px-6">
-        <a href="#/" class="flex items-center gap-2 text-sm font-semibold tracking-wide" aria-label="REKON">${mark}<span class="hidden sm:inline">REKON</span></a>
-        <nav class="hidden gap-1 md:flex" aria-label="Menu utama">${NAV.map(top).join("")}</nav>
-        <div class="ml-auto flex items-center gap-2">${roleSel("role", "hdr-inp h-9 max-w-36")}${grpSel("grp", "hdr-inp h-9 max-w-28")}</div>
-      </div></header>
-      <main class="mx-auto max-w-[1280px] px-4 pb-24 pt-5 sm:px-6 md:pb-8 lg:px-8 lg:pt-6">${content}</main>
-    </div></div>
-    <nav class="safe-b2 fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 border-t border-line bg-surface md:hidden" aria-label="Menu utama">${NAV.map(bottom).join("")}</nav>`;
+  const active = view === "data" ? "data" : S.tab;
+  const roleSel = `<label class="sr-only" for="role">Peran</label><select id="role" class="hdr-inp h-9 max-w-36" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`;
+  const grpSel = me.role === "shift" ? `<label class="sr-only" for="grp">Grup</label><select id="grp" class="hdr-inp h-9 max-w-28" data-chg="mygroup">${GROUPS.map((g) => `<option value="${g}"${g === me.group ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : "";
+  const item = (n: (typeof MENU)[number]) =>
+    `<button class="tap -mb-px flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-b-2 px-1 text-[11px] font-medium sm:h-11 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-[13px] ${active === n.id ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"}" data-act="menu" data-k="${n.id}" role="tab" aria-selected="${active === n.id}">${icon(n.ic)}${n.id === "list" ? `<span class="sm:hidden">Daftar</span><span class="hidden sm:inline">Daftar voucher</span>` : n.label}</button>`;
+  return `<header class="safe-t sticky top-0 z-30 border-b border-line bg-surface">
+    <div class="mx-auto flex h-12 max-w-[1280px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <a href="#/" class="flex items-center gap-2 text-sm font-semibold tracking-wide" aria-label="REKON"><span class="grid size-7 shrink-0 place-items-center rounded-md bg-brand text-[13px] font-bold text-[color:var(--on-brand)]">R</span><span>REKON</span></a>
+      <span id="engine" class="hidden text-xs text-faint md:inline">${wasm ? `Rust · WASM v${esc(engine.version)}` : "TypeScript"}</span>
+      <div class="ml-auto flex items-center gap-2">${roleSel}${grpSel}</div>
+    </div>
+    <nav class="no-sb mx-auto flex max-w-[1280px] overflow-x-auto px-1 sm:px-5 lg:px-7" role="tablist" aria-label="Menu utama">${MENU.map(item).join("")}</nav>
+  </header>
+  <main class="mx-auto max-w-[1280px] px-4 pb-8 pt-5 sm:px-6 lg:px-8 lg:pt-6">${content}</main>`;
 }
 
 // --------------------------------------------------------------------- data
@@ -177,8 +165,6 @@ export function homeView(): string {
     ${chips.map(([k, l]) => `<button class="col-span-2 rounded-md border border-line bg-surface px-2 py-1 text-xs hover:bg-hover sm:col-span-1" data-act="clear" data-k="${k}" aria-label="Hapus filter ${esc(l)}">${esc(l)} ✕</button>`).join("")}
     ${anyFilter ? `<button class="btn btn-sm col-span-2 sm:col-span-1" data-act="clear" data-k="all">Reset semua</button>` : ""}</div>`;
 
-  const VT: [string, string][] = [["list", "Daftar voucher"], ["sum", "Ringkasan"], ["qad", "Rekap QAD"]];
-  h += `<nav class="mb-4 flex gap-1 overflow-x-auto border-b border-line" aria-label="Tampilan">${VT.map(([k, l]) => `<button class="tap -mb-px h-10 shrink-0 border-b-2 px-3 text-[13px] ${S.tab === k ? "border-brand font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}" data-act="vtab" data-k="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</nav>`;
 
   if (S.tab === "sum") return h + summaryView(K);
   if (S.tab === "qad") return h + qadView();
