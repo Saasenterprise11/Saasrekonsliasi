@@ -151,10 +151,10 @@ export function dataView(): string {
 
 // --------------------------------------------------------------------- home
 
-/** Log Aktivitas sistem: Team Shift melihat apakah rekap dari Google Sheet sudah masuk. */
+/** Log aktivitas ala terminal: Team Shift melihat apakah rekap dari Google Sheet sudah masuk. */
 export function activityLogView(): string {
   const sy = S.sync;
-  const hm = (iso: string) => (iso ? new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "–");
+  const hm = (iso: string) => (iso ? new Date(iso).toLocaleTimeString("en-GB", { hour12: false }) : "--:--:--");
   const stale = sy.verified ? Date.now() - Date.parse(sy.verified) > 60_000 : false;
   const state = !sy.url ? ["Belum terhubung", "bg-st-wl-bg text-st-wl"]
     : sy.blank > 0 ? ["Data tidak lengkap", "bg-st-no-bg text-st-no"]
@@ -162,17 +162,24 @@ export function activityLogView(): string {
     : !sy.verified ? ["Menunggu data", "bg-st-wl-bg text-st-wl"]
     : stale ? ["Terlambat", "bg-st-wl-bg text-st-wl"]
     : ["Rekap masuk", "bg-st-ok-bg text-st-ok"];
-  const color: Record<string, string> = { SYSTEM: "term-ok", DATA: "term-data", SOURCE: "term-dim", CHECK: "term-dim", VERIFY: "term-warn", SYNC: "term-ok", ERROR: "term-err" };
-  const lines = [...S.log].reverse().slice(0, 14).map((e) => `<li class="${color[e.k]}"><span class="term-dim">${hm(e.t)}</span> [${e.k}] ${esc(e.m)}${e.n && e.n > 1 ? ` <span class="term-dim">x${e.n}</span>` : ""}</li>`).join("");
+  const tag: Record<string, [string, string]> = { SYSTEM: ["SYS ", "term-dim"], SOURCE: ["SRC ", "term-dim"], VERIFY: ["OK  ", "term-ok"], SYNC: ["SYNC", "term-ok"], DATA: ["NEW ", "term-data"], WARN: ["WARN", "term-warn"], ERROR: ["ERR ", "term-err"] };
+  const lines = [...S.log].reverse().slice(0, 14).map((e) => {
+    const [t, c] = tag[e.k] ?? [e.k, "term-dim"];
+    return `<li class="${c}"><span class="term-dim">${hm(e.t)}</span> ${t} ${esc(e.m)}${e.n && e.n > 1 ? ` <span class="term-dim">x${e.n}</span>` : ""}</li>`;
+  }).join("");
+  const via = sy.via === "export" ? "export" : sy.via === "gviz" ? "gviz" : sy.via === "pub" ? "pub" : "-";
   return `<section class="card mb-4 p-4" aria-label="Log aktivitas sistem">
-    <div class="flex items-center justify-between gap-3"><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Log aktivitas · rekap masuk?</h2><span class="tnum text-lg font-semibold" data-clock aria-hidden="true"></span><span class="badge ${state[1]}" role="status">${state[0]}</span></div>
-    <div class="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line text-[13px]">
-      <div class="bg-surface p-2.5"><div class="text-xs text-muted">Total record</div><div class="num text-lg font-semibold">${sy.verified ? fmt(sy.rows) : "–"}</div></div>
-      <div class="bg-surface p-2.5"><div class="text-xs text-muted">Record baru</div><div class="num text-lg font-semibold ${sy.fresh ? "text-st-ok" : ""}">${sy.verified ? fmt(sy.fresh) : "–"}</div></div></div>
-    ${sy.recent.length ? `<div class="mt-3 overflow-x-auto"><table class="w-full text-left text-[13px]"><caption class="pb-1 text-left text-xs text-muted">6 data terbaru di Sheet</caption><thead class="text-xs text-muted"><tr><th class="py-1 pr-2 font-medium">No (7 angka)</th><th class="py-1 pr-2 text-right font-medium">Qty</th><th class="py-1 font-medium">Waktu foto</th></tr></thead><tbody>${sy.recent.map((c) => `<tr class="border-t border-line"><td class="num py-1 pr-2 font-medium">${esc(c.no)}</td><td class="num py-1 pr-2 text-right ${!c.qty ? "text-st-no" : ""}">${c.qty == null ? "OCR gagal" : fmt(c.qty)}</td><td class="tnum py-1 text-muted">${esc(c.t || "–")}</td></tr>`).join("")}</tbody></table></div>` : ""}
-    <ul class="term mt-3" aria-live="polite" aria-label="Log terminal"><li class="term-dim">$ tail -f rekap.log</li>${lines || `<li class="term-dim">(belum ada aktivitas)</li>`}<li class="term-ok"><span class="term-cur">_</span></li></ul>
-    ${sy.blank > 0 ? `<p class="mt-3 rounded-md bg-st-no-bg px-3 py-2 text-[13px] text-st-no" role="alert"><b>${fmt(sy.blank)} baris dilewati</b> karena Nama Foto terbaca kosong (Google mengosongkan nama yang jenisnya beda dari mayoritas kolom). Data di sini belum lengkap, dan sebagian voucher bisa tampil Tanpa Foto.</p>` : ""}
-    <div class="mt-2 flex flex-wrap justify-between gap-x-3 text-xs text-muted"><span>Foto terakhir: ${esc(sy.lastPhoto || "–")}</span><span>Jalur: ${sy.via === "export" ? "ekspor CSV" : sy.via === "gviz" ? "gviz" : sy.via === "pub" ? "terbit web" : "–"} · build ${typeof __BUILD__ === "string" ? esc(__BUILD__) : "dev"}</span><span>Sinkron terakhir: ${sy.verified ? `${hm(sy.verified)} · <span data-ago="${sy.verified}"></span>` : "Belum terverifikasi"}</span></div>
+    <div class="flex items-center justify-between gap-3"><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Rekap masuk?</h2><span class="badge ${state[1]}" role="status">${state[0]}</span></div>
+    <ul class="term mt-3" aria-live="polite" aria-label="Log terminal">
+      <li class="term-dim">$ tail -f rekap.log <span class="term-dim" data-clock aria-hidden="true"></span></li>
+      <li>total <b>${sy.verified ? fmt(sy.rows) : "-"}</b> · baru <b class="${sy.fresh ? "term-ok" : ""}">${sy.verified ? fmt(sy.fresh) : "-"}</b></li>
+      <li class="term-dim">terakhir ${esc(sy.lastPhoto || "-")}</li>
+      <li class="term-dim">sync ${sy.verified ? `${hm(sy.verified)} · <span data-ago="${sy.verified}"></span>` : "belum"} · ${via} · b${typeof __BUILD__ === "string" ? esc(__BUILD__.replace(/^\d+-/, "")) : "dev"}</li>
+      ${sy.blank > 0 ? `<li class="term-err" role="alert">! ${fmt(sy.blank)} baris nama kosong, data belum lengkap</li>` : ""}
+      <li class="term-dim">────────────────────</li>
+      ${lines || `<li class="term-dim">(belum ada aktivitas)</li>`}
+      <li class="term-ok"><span class="term-cur">_</span></li>
+    </ul>
   </section>`;
 }
 

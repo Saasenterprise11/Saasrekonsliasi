@@ -157,8 +157,8 @@ a.text-brand, a[class*="text-brand"] { text-decoration: underline; text-underlin
 
 /* Log aktivitas ala terminal: gelap di tema terang maupun gelap */
 .term { list-style: none; margin: 0; padding: 10px 12px; max-height: 15rem; overflow-y: auto; border-radius: 8px;
-  background: #050a10; color: #c9d4e0; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.term li { overflow-wrap: anywhere; }
+  background: #050a10; color: #c9d4e0; font: 11.5px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.term li { overflow-wrap: anywhere; white-space: pre-wrap; }
 .term-ok { color: #3ddc97; } .term-warn { color: #f2c14e; } .term-err { color: #ff6b6b; } .term-data { color: #6cb6ff; } .term-dim { color: #7d8a9b; }
 .term-cur { animation: term-blink 1s steps(1) infinite; }
 @keyframes term-blink { 50% { opacity: 0; } }

@@ -25,7 +25,7 @@ export interface SyncState {
 export interface Capture { no: string; qty: number | null; t: string }
 
 /** Satu baris Log Aktivitas sistem (dilihat Team Shift untuk memastikan rekap masuk). */
-export interface ActEntry { t: string; k: "SYSTEM" | "SOURCE" | "DATA" | "CHECK" | "VERIFY" | "SYNC" | "ERROR"; m: string; n?: number }
+export interface ActEntry { t: string; k: "SYSTEM" | "SOURCE" | "DATA" | "WARN" | "VERIFY" | "SYNC" | "ERROR"; m: string; n?: number }
 
 export interface Toast { msg: string; kind: "ok" | "warn" }
 
@@ -62,7 +62,7 @@ export interface AppState {
 }
 
 // Kunci sama dengan aplikasi lama supaya data di browser yang sama tetap terbaca.
-const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md", sync: "rkp.sync", log: "rkp.log" } as const;
+const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md", sync: "rkp.sync", log: "rkp.log2" } as const;
 
 let storeErr = false;
 function jget<T>(k: string, d: T): T {
@@ -114,7 +114,7 @@ export function initState(engine: Engine) {
     sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", via: "", blank: 0, recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
     log: jget<ActEntry[]>(K.log, []).slice(-LOG_MAX),
   };
-  logAct("SYSTEM", "Sistem dimulai");
+  logAct("SYSTEM", "mulai");
   S.sync.status = "idle"; S.sync.err = "";
   if (!(S.v.length && S.f.length)) {
     const d = demoData();
@@ -247,7 +247,7 @@ const saveSync = () => jset(K.sync, { url: S.sync.url, on: S.sync.on });
 
 export function setSync(patch: Partial<Pick<SyncState, "url" | "on">>) {
   S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0, fresh: 0, lastPhoto: "", verified: "", via: "", blank: 0, recent: [] } : {}) };
-  if (patch.url !== undefined) logAct("SOURCE", patch.url ? "Sumber Google Sheet dihubungkan" : "Sumber Google Sheet diputus");
+  if (patch.url !== undefined) logAct("SOURCE", patch.url ? "sheet terhubung" : "sheet diputus");
   saveSync();
 }
 
@@ -301,7 +301,7 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     if (!ing.ok) {
       const i = ing.issues[0];
       S.sync.status = "err"; S.sync.err = [i?.t, i?.fx].filter(Boolean).join(". ") || "Rekap tidak valid. Periksa judul kolom (Nama Foto, Total Count, Tanggal Foto).";
-      logAct("VERIFY", "Data ditolak: " + S.sync.err);
+      logAct("ERROR", "ditolak: " + S.sync.err.slice(0, 40));
       return "error";
     }
     S.sync.status = "ok"; S.sync.err = ""; S.sync.last = new Date().toISOString(); S.sync.rows = ing.photos.length;
@@ -313,21 +313,20 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     const newest = newestPhotos(ing.photos, 6);
     S.sync.lastPhoto = newest[0]?.t ?? "";
     S.sync.recent = newest.map(cap);
-    logAct("CHECK", "Rekap terbaru dibaca dari Google Sheet");
     // log: data terbaru paling atas (dicatat dari yang lama ke baru), tanpa mengulang data yang sudah tercatat
     for (const x of [...newest].reverse()) {
       if (hadBefore && before.has(x.n)) continue;
-      const c = cap(x), m = `${c.no} · qty ${c.qty ?? "OCR gagal"}${c.t ? ` · ${c.t}` : ""}`;
+      const c = cap(x), m = `${c.no} qty ${c.qty ?? "gagal"} ${c.t.replace(/\/20\d\d/, "")}`.trim();
       if (!S.log.some((e) => e.k === "DATA" && e.m === m)) logAct("DATA", m);
     }
     const withTs = ing.photos.filter((p) => /_\d{4}-\d{2}-\d{2}-\d{6}/.test(p.n)).length;
-    logAct("VERIFY", `Data valid: ${ing.photos.length} foto terbaca (${withTs} bernama cap waktu, ${ing.photos.length - withTs} angka saja)`);
+    logAct("VERIFY", `${ing.photos.length} foto ok · ${withTs} cap waktu`);
     const blank = rowsIn.filter((r) => Object.values(r).some((v) => String(v).trim() !== "")).length - ing.photos.length;
     S.sync.via = via; S.sync.blank = Math.max(0, blank);
-    if (blank > 0) logAct("VERIFY", `Peringatan: ${blank} baris tanpa Nama Foto terbaca dan dilewati`);
+    if (blank > 0) logAct("WARN", `${blank} baris tanpa nama dilewati`);
     const same = !S.demo && JSON.stringify(ing.photos) === JSON.stringify(S.f);
-    if (same) { logAct("SYNC", "Tidak ada data baru masuk"); return "same"; }
-    logAct("SYNC", hadBefore ? `${fresh} data baru masuk (total ${ing.photos.length})` : `Data awal dimuat: ${ing.photos.length} foto`);
+    if (same) { logAct("SYNC", "tidak ada data baru"); return "same"; }
+    logAct("SYNC", hadBefore ? `+${fresh} data baru (total ${ing.photos.length})` : `data awal ${ing.photos.length} foto`);
     dropDemo(); S.f = ing.photos;
     const pg = S.pg;
     commit();
@@ -337,7 +336,7 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     // Sheet privat: Google mengalihkan ke halaman login lalu browser memblokirnya (TypeError). Itu hampir selalu soal izin, bukan koneksi.
     const code: SyncFailure = e instanceof SyncError ? e.code : typeof navigator !== "undefined" && navigator.onLine === false ? "OFFLINE" : "SHARE";
     S.sync.status = "err"; S.sync.err = SYNC_MESSAGES[code];
-    logAct("ERROR", SYNC_MESSAGES[code]);
+    logAct("ERROR", { SHARE: "sheet belum dibagikan", NOTFOUND: "sheet tidak ditemukan", OFFLINE: "tidak ada koneksi", EMPTY: "sheet kosong" }[code]);
     return "error";
   } finally {
     syncing = false;

@@ -242,7 +242,7 @@ async function boot() {
   // Jam & "x dtk lalu" bergerak tiap detik tanpa render ulang halaman
   const live = () => {
     const now = Date.now();
-    document.querySelectorAll<HTMLElement>("[data-clock]").forEach((el) => { el.textContent = new Date(now).toLocaleTimeString("id-ID", { hour12: false }); });
+    document.querySelectorAll<HTMLElement>("[data-clock]").forEach((el) => { el.textContent = new Date(now).toLocaleTimeString("en-GB", { hour12: false }); });
     document.querySelectorAll<HTMLElement>("[data-ago]").forEach((el) => {
       const sec = Math.max(0, Math.round((now - Date.parse(el.dataset.ago || "")) / 1000));
       el.textContent = sec < 60 ? `${sec} dtk lalu` : `${Math.floor(sec / 60)} mnt lalu`;
