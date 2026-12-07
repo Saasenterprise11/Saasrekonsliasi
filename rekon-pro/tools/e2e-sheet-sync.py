@@ -32,6 +32,23 @@ with sync_playwright() as p:
     # Sheet tidak dibagikan → HTML login
     state["csv"] = "<!DOCTYPE html><html>login</html>"
     pg.click("[data-act=compare]"); pg.wait_for_timeout(400)
-    check("Sheet privat → pesan bagikan, data lama aman", pg.locator("text=Bagikan sebagai").count() > 0 or pg.locator("text=tidak bisa diakses").count() > 0)
+    check("HTML login → pesan Akses umum, bukan 'cek koneksi'", pg.locator("text=Akses umum").count() > 0 and pg.locator("text=Cek koneksi").count() == 0)
+    # Sheet privat sungguhan: Google mengalihkan lalu browser memblokir (fetch gagal / TypeError)
+    pg.unroute(re.compile(r"https://docs\.google\.com/spreadsheets/.*")); pg.route(re.compile(r"https://docs\.google\.com/spreadsheets/.*"), lambda r: r.abort())
+    pg.click("[data-act=compare]"); pg.wait_for_timeout(400)
+    check("fetch diblokir (Sheet privat) → pesan Akses umum", pg.locator("text=Akses umum").count() > 0)
+    # judul kolom salah → pesan spesifik dengan solusi
+    pg.unroute(re.compile(r"https://docs\.google\.com/spreadsheets/.*")); state["csv"] = '"Kode","Jumlah"\n"4033996","12"\n'; pg.route(re.compile(r"https://docs\.google\.com/spreadsheets/.*"), sheet)
+    pg.click("[data-act=compare]"); pg.wait_for_timeout(400)
+    check("judul kolom salah → 'Kolom tidak ditemukan'", pg.locator("text=Kolom tidak ditemukan").count() > 0)
+    # tab kosong (hanya judul)
+    state["csv"] = '"Nama Foto","Total Count","Tanggal Foto"\n'
+    pg.click("[data-act=compare]"); pg.wait_for_timeout(400)
+    check("tab kosong → pesan tidak ada data", pg.locator("text=tidak ada data").count() > 0)
+    # pulih setelah diperbaiki + jumlah baris tampil
+    state["csv"] = '"Nama Foto","Total Count","Tanggal Foto"\n"4033996","10","2026-12-07 08:00"\n"4033997","5","2026-12-07 08:01"\n'
+    pg.click("[data-act=compare]"); pg.wait_for_timeout(400)
+    pg.goto("http://localhost:5199/#/data"); pg.wait_for_selector("#sheet-url"); pg.wait_for_timeout(300)
+    check("pulih + status 'baris terbaca' di menu Data", pg.locator("text=2 baris terbaca").count() > 0)
     b.close()
 sys.exit(1 if fails else 0)

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 5.11.3 — 2026-12-07
+Perbaikan diagnosis penarikan Google Sheet (Compare).
+- **Pesan error akurat:** Sheet privat (Google mengalihkan ke login lalu browser memblokir) sebelumnya tampil sebagai "cek koneksi internet"; kini tampil langkah membagikan Sheet (Bagikan → Akses umum → Pelihat). Pesan terpisah untuk: link tidak ditemukan, offline, tab kosong, dan judul kolom salah (lengkap dengan solusinya).
+- **Jalur cadangan:** bila endpoint gviz gagal, dicoba endpoint ekspor CSV Google.
+- Status di menu Data kini menampilkan **jumlah baris terbaca** dan waktu terakhir hanya diisi bila penarikan berhasil.
+- e2e `e2e-sheet-sync.py` menguji 10 skenario (berhasil, refresh otomatis, login HTML, diblokir, kolom salah, tab kosong, pulih). Unit test 80.
+
 ## 5.11.2 — 2026-12-07
 - **Perbaikan menu Ekspor terpotong di ponsel:** menu (Lori tanpa foto, Salin hasil, Ekspor CSV) tidak lagi keluar layar. Di ponsel menu dijangkarkan ke tepi kanan baris aksi; di layar lebar tetap di bawah tombol. Diuji pada lebar 320/360/412/600/768/1024/1366.
 - `e2e-responsive.py` kini memastikan menu Ekspor selalu berada di dalam layar.

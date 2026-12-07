@@ -28,6 +28,20 @@ export function sheetCsvUrl(ref: SheetRef, bust = Date.now()): string {
   return `https://docs.google.com/spreadsheets/d/${ref.id}/gviz/tq?tqx=out:csv&${tab}&_=${bust}`;
 }
 
+/** Jalur cadangan: endpoint ekspor CSV (tab pertama bila link tanpa gid). Tidak untuk link "publikasi web". */
+export function sheetExportUrl(ref: SheetRef, bust = Date.now()): string | null {
+  if (ref.kind !== "d") return null;
+  return `https://docs.google.com/spreadsheets/d/${ref.id}/export?format=csv&gid=${ref.gid ?? "0"}&_=${bust}`;
+}
+
+export type SyncFailure = "SHARE" | "NOTFOUND" | "OFFLINE" | "EMPTY";
+export const SYNC_MESSAGES: Record<SyncFailure, string> = {
+  SHARE: "Sheet belum bisa dibaca. Buka Sheet → Bagikan → Akses umum → \"Siapa saja yang memiliki link\" → Pelihat, lalu coba lagi.",
+  NOTFOUND: "Sheet tidak ditemukan. Periksa kembali link yang ditempel.",
+  OFFLINE: "Tidak ada koneksi internet. Data sebelumnya tetap dipakai.",
+  EMPTY: "Sheet terbaca tetapi tidak ada data. Pastikan tab REKAP berisi baris data dengan judul kolom di baris pertama.",
+};
+
 /** CSV (kutip ganda, koma/baris baru di dalam kutip) → matriks teks. */
 export function parseCsv(text: string): string[][] {
   const out: string[][] = [];

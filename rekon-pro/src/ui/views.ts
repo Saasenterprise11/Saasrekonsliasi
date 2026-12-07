@@ -101,7 +101,7 @@ const syncStatus = () => {
   if (sy.status === "loading") return `<span class="spin"></span>Menarik rekap foto…`;
   if (sy.status === "err") return `<span class="text-st-no">${esc(sy.err)}</span>`;
   if (!sy.url) return "";
-  return `Terhubung${sy.on ? " · otomatis tiap 1 menit" : " · refresh otomatis mati"}${syncClock() ? ` · terakhir ${syncClock()}` : ""}`;
+  return `Terhubung${sy.rows ? ` · ${fmt(sy.rows)} baris terbaca` : ""}${sy.on ? " · otomatis tiap 1 menit" : " · refresh otomatis mati"}${syncClock() ? ` · terakhir ${syncClock()}` : ""}`;
 };
 
 const sheetBlock = () => `<section><h3 class="text-sm font-semibold">Dari Google Sheet (otomatis)</h3>

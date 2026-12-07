@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvToRows, looksLikeHtml, parseCsv, parseSheetUrl, sheetCsvUrl } from "./sheetSync";
+import { csvToRows, looksLikeHtml, parseCsv, parseSheetUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
 
 const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abc";
 
@@ -40,5 +40,13 @@ describe("CSV", () => {
   it("deteksi HTML", () => {
     expect(looksLikeHtml("<!DOCTYPE html><html>")).toBe(true);
     expect(looksLikeHtml('"Nama Foto","Total Count"')).toBe(false);
+  });
+});
+
+describe("sheetExportUrl", () => {
+  it("cadangan untuk link biasa, tidak untuk link publikasi", () => {
+    expect(sheetExportUrl({ kind: "d", id: ID }, 1)).toContain("/export?format=csv&gid=0");
+    expect(sheetExportUrl({ kind: "d", id: ID, gid: "9" }, 1)).toContain("gid=9");
+    expect(sheetExportUrl({ kind: "pub", id: "X" }, 1)).toBeNull();
   });
 });

@@ -2,7 +2,7 @@
 import type { DupMode, Engine, Issue, Photo, Row, Voucher } from "./engine/types";
 import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
 import { demoData } from "./demo";
-import { csvToRows, looksLikeHtml, parseSheetUrl, sheetCsvUrl } from "./sheetSync";
+import { type SyncFailure, SYNC_MESSAGES, csvToRows, looksLikeHtml, parseSheetUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
 import { ingestPaste, ingestPhotoRows, ingestVouchers, readSheet } from "./ingest";
 
 export interface SyncState {
@@ -10,6 +10,7 @@ export interface SyncState {
   on: boolean;          // refresh otomatis tiap menit
   status: "idle" | "loading" | "ok" | "err";
   last: string;         // ISO waktu tarik terakhir yang berhasil
+  rows: number;         // jumlah baris foto yang terbaca pada tarikan terakhir
   err: string;
 }
 
@@ -84,7 +85,7 @@ export function initState(engine: Engine) {
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
-    sync: { url: "", on: true, status: "idle", last: "", err: "", ...jget<Partial<SyncState>>(K.sync, {}) },
+    sync: { url: "", on: true, status: "idle", last: "", rows: 0, err: "", ...jget<Partial<SyncState>>(K.sync, {}) },
   };
   S.sync.status = "idle"; S.sync.err = "";
   if (!(S.v.length && S.f.length)) {
@@ -209,8 +210,25 @@ export const SYNC_EVERY_MS = 60_000;
 const saveSync = () => jset(K.sync, { url: S.sync.url, on: S.sync.on });
 
 export function setSync(patch: Partial<Pick<SyncState, "url" | "on">>) {
-  S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "" } : {}) };
+  S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0 } : {}) };
   saveSync();
+}
+
+class SyncError extends Error { constructor(public code: SyncFailure) { super(code); } }
+
+/** Coba endpoint gviz dulu, lalu endpoint ekspor sebagai cadangan. */
+async function fetchSheetCsv(ref: NonNullable<ReturnType<typeof parseSheetUrl>>): Promise<string> {
+  const urls = [sheetCsvUrl(ref), sheetExportUrl(ref)].filter((u): u is string => !!u);
+  let last: unknown = new SyncError("SHARE");
+  for (const u of urls) {
+    try {
+      const res = await fetch(u, { cache: "no-store" });
+      const text = await res.text();
+      if (res.ok && !looksLikeHtml(text)) return text;
+      last = new SyncError(!looksLikeHtml(text) && (res.status === 404 || res.status === 400) ? "NOTFOUND" : "SHARE");
+    } catch (e) { last = e; }
+  }
+  throw last;
 }
 
 let syncing = false;
@@ -232,13 +250,17 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
   syncing = true;
   if (!o.auto) { S.sync.status = "loading"; notify(); }
   try {
-    const res = await fetch(sheetCsvUrl(ref), { cache: "no-store" });
-    const text = await res.text();
-    if (!res.ok || looksLikeHtml(text)) throw new Error("SHARE");
-    const ing = ingestPhotoRows(csvToRows(text), S.engine);
+    const text = await fetchSheetCsv(ref);
+    const rowsIn = csvToRows(text);
+    if (!rowsIn.length) throw new SyncError("EMPTY");
+    const ing = ingestPhotoRows(rowsIn, S.engine);
     S.fi = ing.issues;
-    S.sync.status = "ok"; S.sync.err = ""; S.sync.last = new Date().toISOString();
-    if (!ing.ok) { S.sync.status = "err"; S.sync.err = ing.issues[0]?.t ?? "Rekap tidak valid"; return "error"; }
+    if (!ing.ok) {
+      const i = ing.issues[0];
+      S.sync.status = "err"; S.sync.err = [i?.t, i?.fx].filter(Boolean).join(". ") || "Rekap tidak valid. Periksa judul kolom (Nama Foto, Total Count, Tanggal Foto).";
+      return "error";
+    }
+    S.sync.status = "ok"; S.sync.err = ""; S.sync.last = new Date().toISOString(); S.sync.rows = ing.photos.length;
     const same = !S.demo && JSON.stringify(ing.photos) === JSON.stringify(S.f);
     if (same) return "same";
     dropDemo(); S.f = ing.photos;
@@ -247,10 +269,9 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     if (o.auto) S.pg = pg; // refresh otomatis tidak melempar pengguna ke halaman 1
     return "changed";
   } catch (e) {
-    const msg = e instanceof Error && e.message === "SHARE"
-      ? "Sheet tidak bisa diakses. Bagikan sebagai \"Siapa saja yang memiliki link: Pelihat\", atau publikasikan ke web."
-      : "Tidak bisa menghubungi Google Sheet. Cek koneksi internet. Data sebelumnya tetap dipakai.";
-    S.sync.status = "err"; S.sync.err = msg;
+    // Sheet privat: Google mengalihkan ke halaman login lalu browser memblokirnya (TypeError). Itu hampir selalu soal izin, bukan koneksi.
+    const code: SyncFailure = e instanceof SyncError ? e.code : typeof navigator !== "undefined" && navigator.onLine === false ? "OFFLINE" : "SHARE";
+    S.sync.status = "err"; S.sync.err = SYNC_MESSAGES[code];
     return "error";
   } finally {
     syncing = false;
