@@ -50,13 +50,28 @@ export const needsFollowUp = (r: Row, notes: Notes) => r.st !== "ok" && !isDone(
 const p2 = (n: number) => String(n).padStart(2, "0");
 /** Tanggal lokal perangkat, format YYYY-MM-DD. */
 export const todayISO = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
-/** Peran shift hanya melihat grupnya sendiri pada hari ini; hari berganti = tampilan kosong sampai data baru masuk. */
-export const visibleToMe = (r: Row, me: Me, today = todayISO()) => me.role !== "shift" || (r.gr === me.group && r.tgl === today);
+/** Jam mulai tiap shift (sama dengan data contoh): shift 3 mulai 23.00 dan berakhir 07.00 hari berikutnya. */
+export const SHIFT_START: Record<string, number> = { "1": 7, "2": 15, "3": 23 };
+const SH_ORDER = ["1", "2", "3"];
+const hh = (n: number) => `${p2(n % 24)}.00`;
+export const shiftWindow = (sh: string) => {
+  const i = SH_ORDER.indexOf(sh);
+  return i < 0 ? "" : `${hh(SHIFT_START[sh])}–${hh(SHIFT_START[SH_ORDER[(i + 1) % SH_ORDER.length]])}`;
+};
+/** Shift yang sedang berjalan menurut jam perangkat. Dini hari sebelum 07.00 masih shift 3 milik tanggal kemarin. */
+export function currentShift(now = new Date()): { tgl: string; sh: string } {
+  const h = now.getHours();
+  const sh = h >= SHIFT_START["3"] || h < SHIFT_START["1"] ? "3" : h >= SHIFT_START["2"] ? "2" : "1";
+  const d = new Date(now);
+  if (h < SHIFT_START["1"]) d.setDate(d.getDate() - 1);
+  return { tgl: todayISO(d), sh };
+}
+/** "Hari kerja" shift: berganti pukul 07.00, bukan tengah malam. */
+export const shiftDay = (now = new Date()) => currentShift(now).tgl;
+/** Peran shift hanya melihat grupnya pada hari kerja ini (anyDay=true untuk riwayat QAD). */
+export const visibleToMe = (r: Row, me: Me, today = shiftDay(), anyDay = false) =>
+  me.role !== "shift" || (r.gr === me.group && (anyDay || r.tgl === today));
 
-/**
- * Cakupan baris. `useQuery`: terapkan kotak cari.
- * `skip`: "gs" abaikan filter grup & shift (grafik grup/shift); "item" abaikan filter item (grafik item).
- */
 export function inScope(r: Row, me: Me, f: Filters, useQuery: boolean, skip?: "gs" | "item"): boolean {
   if (!visibleToMe(r, me)) return false;
   if (f.dt !== "all" && r.tgl !== f.dt) return false;
@@ -178,10 +193,10 @@ export function groupShift(rows: Row[], me: Me, f: Filters): GroupShift[] {
 
 export interface QadRow { key: string; tgl: string; sh: string; wms: number; cnt: number; abnormal: number; qad: string; status: "Belum diisi" | "OK" | "Selisih" }
 /** Rekap per tanggal & shift (sheet REKAP DATA). */
-export function qadRecap(rows: Row[], me: Me, f: Filters, qad: Qad): QadRow[] {
+export function qadRecap(rows: Row[], me: Me, f: Filters, qad: Qad, anyDay = false): QadRow[] {
   const m = new Map<string, { tgl: string; sh: string; wms: number; cnt: number; abnormal: number }>();
   for (const r of rows) {
-    if (r.st === "or" || !visibleToMe(r, me) || !r.tgl) continue;
+    if (r.st === "or" || !visibleToMe(r, me, undefined, anyDay) || !r.tgl) continue;
     if (f.dt !== "all" && r.tgl !== f.dt) continue;
     const k = `${r.tgl}|${r.sh}`;
     const o = m.get(k) ?? { tgl: r.tgl, sh: r.sh, wms: 0, cnt: 0, abnormal: 0 };
