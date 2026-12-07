@@ -15,10 +15,14 @@ export interface SyncState {
   fresh: number;        // foto baru yang masuk pada tarikan terakhir
   lastPhoto: string;    // waktu foto terakhir di rekap (apa adanya dari Sheet)
   verified: string;     // ISO waktu terakhir isi rekap terverifikasi (terbaca valid)
+  recent: Capture[];    // rekap yang baru tertangkap (maks. 8, terbaru di atas)
 }
 
+/** Satu baris rekap yang tertangkap: 7 angka depan nama foto, qty, waktu foto. */
+export interface Capture { no: string; qty: number | null; t: string }
+
 /** Satu baris Log Aktivitas sistem (dilihat Team Shift untuk memastikan rekap masuk). */
-export interface ActEntry { t: string; k: "SYSTEM" | "SOURCE" | "CHECK" | "VERIFY" | "SYNC" | "ERROR"; m: string; n?: number }
+export interface ActEntry { t: string; k: "SYSTEM" | "SOURCE" | "DATA" | "CHECK" | "VERIFY" | "SYNC" | "ERROR"; m: string; n?: number }
 
 export interface Toast { msg: string; kind: "ok" | "warn" }
 
@@ -102,7 +106,7 @@ export function initState(engine: Engine) {
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
-    sync: { url: "", on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", ...jget<Partial<SyncState>>(K.sync, {}) },
+    sync: { url: "", on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
     log: jget<ActEntry[]>(K.log, []).slice(-LOG_MAX),
   };
   logAct("SYSTEM", "Sistem dimulai");
@@ -229,7 +233,7 @@ export const SYNC_EVERY_MS = 60_000;
 const saveSync = () => jset(K.sync, { url: S.sync.url, on: S.sync.on });
 
 export function setSync(patch: Partial<Pick<SyncState, "url" | "on">>) {
-  S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0, fresh: 0, lastPhoto: "", verified: "" } : {}) };
+  S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0, fresh: 0, lastPhoto: "", verified: "", recent: [] } : {}) };
   if (patch.url !== undefined) logAct("SOURCE", patch.url ? "Sumber Google Sheet dihubungkan" : "Sumber Google Sheet diputus");
   saveSync();
 }
@@ -287,7 +291,12 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     const fresh = hadBefore ? ing.photos.filter((p) => !before.has(p.n)).length : ing.photos.length;
     S.sync.fresh = fresh; S.sync.verified = S.sync.last;
     S.sync.lastPhoto = [...ing.photos].reverse().find((p) => p.t)?.t ?? "";
+    const cap = (p: { n: string; c: number | null; t: string }): Capture => ({ no: /^\d{7}/.exec(String(p.n).trim())?.[0] ?? String(p.n).trim().slice(0, 7), qty: p.c, t: p.t });
+    const added = (hadBefore ? ing.photos.filter((p) => !before.has(p.n)) : ing.photos).slice(-8).reverse().map(cap);
+    if (added.length) S.sync.recent = added;
+    else if (!S.sync.recent.length) S.sync.recent = ing.photos.slice(-8).reverse().map(cap);
     logAct("CHECK", "Rekap terbaru dibaca dari Google Sheet");
+    if (hadBefore) for (const c of [...added].reverse().slice(-5)) logAct("DATA", `${c.no} · qty ${c.qty ?? "OCR gagal"}${c.t ? ` · ${c.t}` : ""}`);
     logAct("VERIFY", `Data valid: ${ing.photos.length} foto terbaca`);
     const same = !S.demo && JSON.stringify(ing.photos) === JSON.stringify(S.f);
     if (same) { logAct("SYNC", "Tidak ada data baru masuk"); return "same"; }
