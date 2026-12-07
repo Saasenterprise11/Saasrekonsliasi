@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 5.12.0 — 2026-12-07
+**Mesin pencocokan lebih tajam (ts-2, Rust identik).**
+- **Bug nyata diperbaiki:** waktu foto format ISO (`2026-12-07 15:00`) terbaca 0 sehingga foto terakhir salah pilih (voucher sesuai tampil "Counthings kurang"); format `dd/mm/yyyy` terbaca bulan/hari; AM/PM dan nomor seri Excel diabaikan. Kini semuanya terbaca benar, termasuk detik.
+- **Urutan tanggal disimpulkan dari data** (hari/bulan vs bulan/hari), dengan peringatan jujur bila ambigu, bercampur, atau waktu tak terbaca pada voucher berfoto ganda.
+- **Pilihan foto v4 tidak berubah** pada 60 kasus paritas; hanya peringatan tambahan yang muncul. Kontrak diperketat; `fixtures/time-vectors.json` (36 vektor dihitung independen dengan Python) dan `fixtures/ext-issues.json` dipakai TypeScript dan Rust.
+- **Tes properti (fast-check):** 8 invarian diuji pada ribuan masukan acak. **Anggaran kecepatan:** 50.000 voucher ≈ 165 ms.
+- Total 132 tes unit TypeScript + 12 tes Rust.
+
 ## 5.11.3 — 2026-12-07
 Perbaikan diagnosis penarikan Google Sheet (Compare).
 - **Pesan error akurat:** Sheet privat (Google mengalihkan ke login lalu browser memblokir) sebelumnya tampil sebagai "cek koneksi internet"; kini tampil langkah membagikan Sheet (Bagikan → Akses umum → Pelihat). Pesan terpisah untuk: link tidak ditemukan, offline, tab kosong, dan judul kolom salah (lengkap dengan solusinya).

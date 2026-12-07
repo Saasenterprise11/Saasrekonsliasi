@@ -53,6 +53,8 @@ export interface ReconInput {
   vouchers: Voucher[];
   photos: Photo[];
   mode: DupMode;
+  /** Urutan tanggal bergaris miring pada waktu foto. Default "auto": disimpulkan dari data. */
+  date_order?: "auto" | "mdy" | "dmy";
 }
 
 /** Satu baris hasil rekonsiliasi. `qty` null = foto tanpa voucher. */

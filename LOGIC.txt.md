@@ -85,6 +85,26 @@ Hanya foto yang punya angka count yang bisa dipilih. Voucher dengan foto ganda d
 
 ---
 
+### Pembacaan waktu foto (kolom Tanggal Foto) — mesin ts-2 / Rust
+
+Mode "terakhir difoto" memilih foto berdasarkan waktu. Mesin membaca waktu dengan aturan berikut (hasilnya diuji identik di TypeScript dan Rust dengan `fixtures/time-vectors.json`):
+
+| Bentuk | Contoh | Keterangan |
+|---|---|---|
+| ISO | `2026-12-07 15:00`, `2026-12-07T15:00:09` | Pasti (tahun-bulan-hari). Disarankan. |
+| Bergaris miring | `12/07/2026 3:00 PM`, `07/12/2026 15:00:09` | Bulan/hari/tahun atau hari/bulan/tahun, lihat di bawah. AM/PM dan detik dikenali. |
+| Nomor seri Excel | `46363.3368` | Dihitung sebagai hari sejak 1899-12-30, tanpa pengaruh zona waktu. |
+| Tidak terbaca | kosong, `25:00`, `13/13/2026` | Waktu = 0 (dianggap paling lama). |
+
+Urutan tanggal bergaris miring **disimpulkan dari seluruh data**: bila ada angka pertama > 12 (mis. `20/11/2026`) berarti hari/bulan; bila ada angka kedua > 12 (mis. `11/20/2026`) berarti bulan/hari. Bila semua ≤ 12, dipakai bulan/hari (sama seperti v4) dan urutannya dianggap ambigu.
+
+Peringatan tambahan (selalu di belakang peringatan v4, tidak mengubah hasil v4):
+- **Format tanggal foto tidak konsisten**: ada bukti hari/bulan dan bulan/hari sekaligus.
+- **N voucher berfoto ganda tanpa waktu foto yang terbaca**: foto terakhir dipilih berdasarkan urutan baris, bukan waktu.
+- **N voucher berfoto ganda bergantung pada format tanggal**: pilihan foto berubah bila tanggal dibaca hari/bulan. Saran: pakai format tahun-bulan-hari.
+
+Kontrak pengujian: baris hasil dan peringatan v4 identik dengan kode asli v4 pada 60 kasus acak; peringatan tambahan identik di TypeScript dan Rust (`fixtures/ext-issues.json`); 8 tes properti (acak) menjaga invarian (satu status sah per voucher, selisih = count − qty, hasil tidak bergantung pada urutan baris, idempoten); anggaran kecepatan 50.000 voucher < 1,5 detik (terukur ±165 ms).
+
 ## 5. Status rekonsiliasi
 
 Dihitung per voucher. `selisih = count foto − qty WMS`.
