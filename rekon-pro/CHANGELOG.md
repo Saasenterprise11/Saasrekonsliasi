@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 5.11.1 — 2026-12-07
+- **Daftar ponsel lebih ringkas:** baris Sesuai jadi satu baris angka ("1.440 → 1.440 · tanpa selisih"); baris bermasalah tetap menampilkan WMS/Count/Selisih sehingga menonjol dan lebih sedikit scroll.
+- **Target sentuh ≥ 44px:** chip peringatan data, tautan Hubungkan Google Sheet, ringkasan lipat ("Panduan", "Cara membagikan Sheet"), dan tombol paginasi diperbesar area sentuhnya.
+- **Team Shift:** menu "Ekspor" yatim diganti satu tombol jelas "Lori tanpa foto".
+- **Hasil kosong yang informatif:** "Tidak ada yang perlu ditindaklanjuti" bila antrian bersih, atau "Tidak ada voucher yang cocok" dengan tombol Reset filter / Lihat semua voucher.
+
 ## 5.11.0 — 2026-12-07
 **UI/UX berbeda per peran** (lihat LOGIC.txt.md §10).
 - **Team Shift:** menu hanya "Tugas saya" dan Rekap QAD; beranda "Tugas hari ini" dengan angka besar voucher yang perlu ditangani dan progres beres; tab status ringkas (Semua · Perlu tindak lanjut · Sesuai); tanpa KPI penuh, Ringkasan, Import, dan Data.

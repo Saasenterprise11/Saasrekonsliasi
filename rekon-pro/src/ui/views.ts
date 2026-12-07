@@ -110,7 +110,7 @@ const sheetBlock = () => `<section><h3 class="text-sm font-semibold">Dari Google
     <button class="btn btn-primary" data-act="sync-save">Simpan &amp; tarik</button>${S.sync.url ? `<button class="btn" data-act="sync-clear">Putuskan</button>` : ""}</div>
   ${S.sync.url ? `<label class="mt-3 flex items-center gap-2 text-[13px]"><input type="checkbox" class="size-4 accent-[var(--brand)]" data-chg="sync-auto"${S.sync.on ? " checked" : ""}>Refresh otomatis tiap 1 menit</label>` : ""}
   ${syncStatus() ? `<p class="mt-2 flex items-center gap-2 text-xs text-muted" role="status">${syncStatus()}</p>` : ""}
-  <details class="mt-3 text-xs text-muted"><summary class="cursor-pointer">Cara membagikan Sheet</summary><ul class="mt-2 list-disc space-y-1 pl-5"><li>Google Sheet → Bagikan → Akses umum → <b>Siapa saja yang memiliki link: Pelihat</b>. Atau File → Bagikan → Publikasikan ke web.</li><li>Kolom: Nama Foto, Total Count, Tanggal Foto (judul di baris pertama).</li><li>Siapa pun yang memegang link bisa membaca rekap, jadi jangan taruh data sensitif di tab itu.</li></ul></details></section>`;
+  <details class="mt-3 text-xs text-muted"><summary class="tap flex cursor-pointer items-center">Cara membagikan Sheet</summary><ul class="mt-2 list-disc space-y-1 pl-5"><li>Google Sheet → Bagikan → Akses umum → <b>Siapa saja yang memiliki link: Pelihat</b>. Atau File → Bagikan → Publikasikan ke web.</li><li>Kolom: Nama Foto, Total Count, Tanggal Foto (judul di baris pertama).</li><li>Siapa pun yang memegang link bisa membaca rekap, jadi jangan taruh data sensitif di tab itu.</li></ul></details></section>`;
 
 export function dataView(): string {
   const dz = (id: string, n: number, ok: boolean, title: string, a: string, b: string) =>
@@ -155,7 +155,7 @@ export function homeView(): string {
   const { me, rows, filters: f, notes } = S;
   const ready = S.v.length && S.f.length;
   const mi = "tap w-full px-3 py-2 text-left text-[13px] hover:bg-hover";
-  const menu = ready ? `<details class="menu relative"><summary class="btn list-none [&::-webkit-details-marker]:hidden">Ekspor <span aria-hidden="true" class="text-faint">▾</span></summary>
+  const menu = ready && me.role === "shift" ? `<button class="btn" data-act="lori">Lori tanpa foto</button>` : ready ? `<details class="menu relative"><summary class="btn list-none [&::-webkit-details-marker]:hidden">Ekspor <span aria-hidden="true" class="text-faint">▾</span></summary>
     <div class="absolute right-0 z-20 mt-1 w-52 rounded-md border border-line bg-surface py-1 shadow-md"><button class="${mi}" data-act="lori">Lori tanpa foto</button><button class="${mi}" data-act="copy">Salin hasil (Sheet/Excel)</button>${isLead(me) ? `<button class="${mi}" data-act="csv">Ekspor CSV</button>` : ""}</div></details>` : "";
   let h = pageHead(me.role === "shift" ? "Tugas hari ini" : me.role === "spv" ? "Antrian tindak lanjut" : "Rekonsiliasi voucher",
     me.role === "shift" ? `Grup ${esc(me.group)} · ${fD(todayISO())}. Selesaikan voucher yang selisih atau belum ada foto.` : me.role === "spv" ? "Voucher yang belum beres, per grup dan shift. Tandai sudah dicek setelah ditindaklanjuti." : "Qty voucher WMS dibandingkan hasil counting foto. Kelola sumber data dan kesehatannya di sini.",
@@ -170,7 +170,7 @@ export function homeView(): string {
   }
 
   if (me.role !== "shift") h += `<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">${S.demo ? `<span class="badge bg-st-wl-bg text-st-wl">DATA CONTOH</span><span class="text-muted">Bukan data asli.</span>` : `<span class="badge bg-st-ok-bg text-st-ok">Data aktif</span>`}
-    <span class="tnum text-muted">${fmt(S.v.length)} voucher · ${fmt(S.f.length)} foto${S.at ? ` · dimuat ${fDT(S.at)}` : ""}</span>${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0) ? `<a href="#/data" class="badge bg-st-wl-bg text-st-wl" title="Lihat penjelasan dan solusinya">${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0)} peringatan data</a>` : ""}${S.sync.url ? `<span class="flex items-center gap-1.5 text-xs text-muted">· Google Sheet: ${syncStatus()}</span>` : isLead(me) ? `<a class="text-xs font-medium text-brand" href="#/data">· Hubungkan Google Sheet</a>` : ""}</div>`;
+    <span class="tnum text-muted">${fmt(S.v.length)} voucher · ${fmt(S.f.length)} foto${S.at ? ` · dimuat ${fDT(S.at)}` : ""}</span>${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0) ? `<a href="#/data" class="badge hit bg-st-wl-bg text-st-wl" title="Lihat penjelasan dan solusinya">${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0)} peringatan data</a>` : ""}${S.sync.url ? `<span class="flex items-center gap-1.5 text-xs text-muted">· Google Sheet: ${syncStatus()}</span>` : isLead(me) ? `<a class="hit text-xs font-medium text-brand" href="#/data">· Hubungkan Google Sheet</a>` : ""}</div>`;
   // KPI: satu strip, bukan empat kartu
   const K = kpis(rows, me, f, notes);
   const kpi = (label: string, val: string, sub: string, k = "", extra = "", cls = "") => {
@@ -231,7 +231,7 @@ export function homeView(): string {
     <div class="relative"><span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint">${icon("search")}</span><input id="q" class="inp w-full pl-9 uppercase placeholder:normal-case" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Cari no voucher atau no lori" value="${esc(f.q)}" aria-label="Cari"></div>
     ${sortSel("hidden w-auto sm:block")}</div>
   <div id="vList">${tableView()}</div>
-  <details class="mt-4 text-[13px]"><summary class="cursor-pointer text-muted hover:text-ink">Panduan: arti setiap status dan tindakan</summary><div class="mt-2 grid gap-2">${STATUS_KEYS.map((k) => `<div class="flex items-start gap-3">${badge(k)}<div class="text-ink-2">${esc(STATUS_HELP[k][0])} <b>${esc(STATUS_HELP[k][1])}</b></div></div>`).join("")}</div></details>`;
+  <details class="mt-4 text-[13px]"><summary class="tap flex items-center cursor-pointer text-muted hover:text-ink">Panduan: arti setiap status dan tindakan</summary><div class="mt-2 grid gap-2">${STATUS_KEYS.map((k) => `<div class="flex items-start gap-3">${badge(k)}<div class="text-ink-2">${esc(STATUS_HELP[k][0])} <b>${esc(STATUS_HELP[k][1])}</b></div></div>`).join("")}</div></details>`;
   return h;
 }
 
@@ -289,10 +289,13 @@ export function tableView(): string {
   const pc = Math.max(1, Math.ceil(a.length / ps));
   if (S.pg > pc) S.pg = pc;
   if (S.pg < 1) S.pg = 1;
-  if (!a.length) return `<div class="card p-8 text-center text-[13px] text-muted"><b class="block text-sm text-ink">Tidak ada data</b>Coba ubah filter atau kata kunci.</div>`;
+  if (!a.length) {
+    const done = f.st === "fu" && !f.q && !f.item;
+    return `<div class="card grid place-items-center gap-3 px-6 py-10 text-center"><span class="grid size-11 place-items-center rounded-full ${done ? "bg-st-ok-bg text-st-ok" : "bg-hover text-muted"}">${icon(done ? "check" : "list", "size-5")}</span><div><b class="block text-sm text-ink">${done ? "Tidak ada yang perlu ditindaklanjuti" : "Tidak ada voucher yang cocok"}</b><span class="mt-0.5 block text-[13px] text-muted">${done ? "Semua voucher di cakupan ini sudah beres." : "Coba ubah filter atau kata kunci."}</span></div><button class="btn" data-act="clear" data-k="all">${done ? "Lihat semua voucher" : "Reset filter"}</button></div>`;
+  }
   const s = a.slice((S.pg - 1) * ps, S.pg * ps);
   const mark = (r: Row) => (notes[r.no]?.done ? ` · <span class="text-st-ok">✓ sudah dicek</span>` : notes[r.no]?.note ? " · catatan" : "");
-  const pg = (k: string, label: string, dis: boolean) => `<button class="btn btn-sm" data-act="pg" data-k="${k}"${dis ? " disabled" : ""}>${label}</button>`;
+  const pg = (k: string, label: string, dis: boolean) => `<button class="btn btn-sm min-w-11" data-act="pg" data-k="${k}"${dis ? " disabled" : ""}>${label}</button>`;
   return `<div class="card overflow-hidden"><div class="hidden overflow-x-auto md:block"><table class="w-full"><thead><tr><th>Voucher</th><th>Lori · PIC</th><th class="hidden lg:table-cell">Tanggal · Shift</th><th class="text-right">WMS</th><th class="text-right">Count</th><th class="text-right">Selisih</th><th>Keterangan</th></tr></thead><tbody>
   ${s.map((r) => `<tr class="sbar cursor-pointer hover:bg-hover" data-st="${r.st}" tabindex="0" data-act="open" data-no="${esc(r.no)}"><td><div class="font-mono font-semibold">${esc(r.no)}</div><div class="max-w-64 truncate text-xs text-muted">${esc(r.item ? shortItem(r.item) : "Foto tanpa voucher")}${r.dup ? ` · <span class="text-st-no">foto ganda ×${r.n}</span>` : ""}${mark(r)}</div></td>
     <td><div class="font-mono">${r.lo ? esc(r.lo) : "–"}</div><div class="font-mono text-xs text-muted">${r.pic ? esc(r.pic) : "–"}</div></td><td class="hidden whitespace-nowrap lg:table-cell"><div>${r.tgl ? fD(r.tgl) : "–"}</div><div class="text-xs text-muted">${r.gr ? `Grup ${esc(r.gr)} · Shift ${esc(r.sh)}` : "–"}</div></td>
@@ -301,7 +304,7 @@ export function tableView(): string {
   <ul class="divide-y divide-line md:hidden">${s.map((r) => `<li class="sbar" data-st="${r.st}"><button class="grid w-full gap-1.5 p-3 text-left active:bg-hover" data-act="open" data-no="${esc(r.no)}">
     <span class="flex items-center justify-between gap-2"><span class="font-mono text-base font-bold">${esc(r.no)}</span>${badge(r.st)}</span>
     <span class="text-xs text-muted">${esc(r.item ? shortItem(r.item) : "Foto tanpa voucher")}${r.lo ? ` · ${esc(r.lo)}` : ""}${r.gr ? ` · Grup ${esc(r.gr)} · Shift ${esc(r.sh)}` : ""}${r.dup ? ` · <span class="text-st-no">foto ganda ×${r.n}</span>` : ""}${mark(r)}</span>
-    <span class="grid grid-cols-3 gap-2 text-xs"><span><span class="block text-muted">WMS</span><b class="num text-sm">${r.qty == null ? "–" : fmt(r.qty)}</b></span><span><span class="block text-muted">Count</span><b class="num text-sm">${r.cnt == null ? "–" : fmt(r.cnt)}</b></span><span><span class="block text-muted">Selisih</span><b class="num text-sm ${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</b></span></span></button></li>`).join("")}</ul>
+    ${r.st === "ok" ? `<span class="num text-xs text-muted">${fmt(r.qty ?? 0)} → ${fmt(r.cnt ?? 0)} · tanpa selisih</span>` : `<span class="grid grid-cols-3 gap-2 text-xs"><span><span class="block text-muted">WMS</span><b class="num text-sm">${r.qty == null ? "–" : fmt(r.qty)}</b></span><span><span class="block text-muted">Count</span><b class="num text-sm">${r.cnt == null ? "–" : fmt(r.cnt)}</b></span><span><span class="block text-muted">Selisih</span><b class="num text-sm ${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</b></span></span>`}</button></li>`).join("")}</ul>
   <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2 text-sm"><span class="tnum text-muted">Menampilkan <b class="text-ink">${fmt((S.pg - 1) * ps + 1)}–${fmt((S.pg - 1) * ps + s.length)}</b> dari <b class="text-ink">${fmt(a.length)}</b> voucher</span>
     <div class="flex flex-wrap items-center gap-2"><select class="inp h-8" data-chg="ps" aria-label="Baris per halaman">${[25, 50, 100, 200].map((n) => `<option value="${n}"${n === ps ? " selected" : ""}>${n} / halaman</option>`).join("")}</select>
     ${pc > 1 ? `${pg("first", "«", S.pg === 1)}${pg("prev", "‹<span class=\"hidden sm:inline\"> Sebelumnya</span>", S.pg === 1)}<span class="num font-semibold">${S.pg} / ${pc}</span>${pg("next", "<span class=\"hidden sm:inline\">Berikutnya </span>›", S.pg === pc)}${pg("last", "»", S.pg === pc)}` : ""}</div></div></div>`;

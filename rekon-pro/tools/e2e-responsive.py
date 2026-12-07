@@ -15,7 +15,7 @@ with sync_playwright() as p:
         pg.goto("http://127.0.0.1:5199/#/"); pg.wait_for_timeout(500)
         pg.screenshot(path=f"/tmp/{name}-home.png")
         ovf=pg.evaluate("document.documentElement.scrollWidth>innerWidth")
-        small=pg.evaluate("""[...document.querySelectorAll('button,a,select,input')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&getComputedStyle(e).visibility!='hidden'&&e.offsetParent&&(r.height<40)&&!e.closest('[hidden]')}).length""") if touch else "n/a"
+        small=pg.evaluate("""[...document.querySelectorAll('button,a,select,input')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&getComputedStyle(e).visibility!='hidden'&&e.offsetParent&&(r.height<40)&&!e.classList.contains('hit')&&!e.closest('[hidden]')}).length""") if touch else "n/a"
         pg.locator("[data-act=open]:visible").first.click(); pg.wait_for_timeout(400)
         pg.screenshot(path=f"/tmp/{name}-drawer.png")
         print(name,"overflowX:",ovf,"touch<40px:",small,"errors:",errs)

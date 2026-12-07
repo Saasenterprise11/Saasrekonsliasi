@@ -150,3 +150,7 @@ tr[data-act]:focus-visible { outline-offset: -2px; background: var(--hover); }
 .btn:not(.btn-primary) { box-shadow: 0 1px 2px rgb(16 24 40 / 0.05); }
 @media (prefers-color-scheme: dark) { .card, .btn:not(.btn-primary) { box-shadow: none; } }
 a.text-brand, a[class*="text-brand"] { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+
+/* Perluas area sentuh tanpa mengubah ukuran tampilan (pedoman ≥ 44px) */
+.hit { position: relative; }
+.hit::after { content: ""; position: absolute; inset: -12px -6px; }
