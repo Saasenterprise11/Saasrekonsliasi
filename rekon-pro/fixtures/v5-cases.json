@@ -1,0 +1,503 @@
+[
+ {
+  "name": "newest: foto terbaru gagal terbaca -> OCR gagal, bukan memakai foto lama",
+  "mode": "newest",
+  "vouchers": [
+   {
+    "k": "4033001",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033001",
+    "pic": "",
+    "qty": 10
+   }
+  ],
+  "photos": [
+   {
+    "n": "4033001",
+    "c": 10,
+    "t": "2026-12-07 08:00"
+   },
+   {
+    "n": "4033001(1)",
+    "c": null,
+    "t": "2026-12-07 09:00"
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033001",
+    "st": "ocr",
+    "cnt": null,
+    "n": 2
+   }
+  ],
+  "bad": []
+ },
+ {
+  "name": "last (v4): abaikan yang gagal, pakai yang terbaca",
+  "mode": "last",
+  "vouchers": [
+   {
+    "k": "4033001",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033001",
+    "pic": "",
+    "qty": 10
+   }
+  ],
+  "photos": [
+   {
+    "n": "4033001",
+    "c": 10,
+    "t": "2026-12-07 08:00"
+   },
+   {
+    "n": "4033001(1)",
+    "c": null,
+    "t": "2026-12-07 09:00"
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033001",
+    "st": "ok",
+    "cnt": 10,
+    "n": 2
+   }
+  ],
+  "bad": []
+ },
+ {
+  "name": "newest: yang terbaru dipakai",
+  "mode": "newest",
+  "vouchers": [
+   {
+    "k": "4033002",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033002",
+    "pic": "",
+    "qty": 10
+   }
+  ],
+  "photos": [
+   {
+    "n": "4033002",
+    "c": 8,
+    "t": "2026-12-07 08:00"
+   },
+   {
+    "n": "4033002 (1)",
+    "c": 10,
+    "t": "2026-12-07 09:00"
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033002",
+    "st": "ok",
+    "cnt": 10,
+    "n": 2
+   }
+  ],
+  "bad": []
+ },
+ {
+  "name": "newest: urutan baris dibalik, hasil sama",
+  "mode": "newest",
+  "vouchers": [
+   {
+    "k": "4033002",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033002",
+    "pic": "",
+    "qty": 10
+   }
+  ],
+  "photos": [
+   {
+    "n": "4033002 (1)",
+    "c": 10,
+    "t": "2026-12-07 09:00"
+   },
+   {
+    "n": "4033002",
+    "c": 8,
+    "t": "2026-12-07 08:00"
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033002",
+    "st": "ok",
+    "cnt": 10,
+    "n": 2
+   }
+  ],
+  "bad": []
+ },
+ {
+  "name": "nama berawalan huruf/tanda kutip dipulihkan",
+  "mode": "newest",
+  "vouchers": [
+   {
+    "k": "4033003",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033003",
+    "pic": "",
+    "qty": 5
+   },
+   {
+    "k": "4033004",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033004",
+    "pic": "",
+    "qty": 5
+   },
+   {
+    "k": "4033005",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033005",
+    "pic": "",
+    "qty": 5
+   },
+   {
+    "k": "4033006",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033006",
+    "pic": "",
+    "qty": 5
+   }
+  ],
+  "photos": [
+   {
+    "n": "IMG_4033003.jpg",
+    "c": 5,
+    "t": "2026-12-07 08:00"
+   },
+   {
+    "n": "No 4033004 (2)",
+    "c": 5,
+    "t": "2026-12-07 08:00"
+   },
+   {
+    "n": "'4033005",
+    "c": 5,
+    "t": "2026-12-07 08:00"
+   },
+   {
+    "n": "4033006.JPG",
+    "c": 5,
+    "t": "2026-12-07 08:00"
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033003",
+    "st": "ok",
+    "cnt": 5,
+    "n": 1
+   },
+   {
+    "no": "4033004",
+    "st": "ok",
+    "cnt": 5,
+    "n": 1
+   },
+   {
+    "no": "4033005",
+    "st": "ok",
+    "cnt": 5,
+    "n": 1
+   },
+   {
+    "no": "4033006",
+    "st": "ok",
+    "cnt": 5,
+    "n": 1
+   }
+  ],
+  "bad": []
+ },
+ {
+  "name": "nama berawalan huruf dengan dua nomor berbeda: ditolak, tidak salah cocok",
+  "mode": "newest",
+  "vouchers": [
+   {
+    "k": "4033007",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033007",
+    "pic": "",
+    "qty": 5
+   }
+  ],
+  "photos": [
+   {
+    "n": "foto 4033007 dan 4033008",
+    "c": 5,
+    "t": "2026-12-07 08:00"
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033007",
+    "st": "no",
+    "cnt": null,
+    "n": 0
+   }
+  ],
+  "bad": [
+   "foto 4033007 dan 4033008"
+  ]
+ },
+ {
+  "name": "deret angka panjang (tanggal-jam) bukan nomor voucher",
+  "mode": "newest",
+  "vouchers": [
+   {
+    "k": "4033009",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033009",
+    "pic": "",
+    "qty": 5
+   }
+  ],
+  "photos": [
+   {
+    "n": "IMG_20261207_080500.jpg",
+    "c": 5,
+    "t": "2026-12-07 08:00"
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033009",
+    "st": "no",
+    "cnt": null,
+    "n": 0
+   }
+  ],
+  "bad": [
+   "IMG_20261207_080500.jpg"
+  ]
+ },
+ {
+  "name": "nomor yang sama muncul dua kali tetap satu nomor",
+  "mode": "newest",
+  "vouchers": [
+   {
+    "k": "4033010",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033010",
+    "pic": "",
+    "qty": 5
+   }
+  ],
+  "photos": [
+   {
+    "n": "4033010 copy 4033010",
+    "c": 5,
+    "t": "2026-12-07 08:00"
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033010",
+    "st": "ok",
+    "cnt": 5,
+    "n": 1
+   }
+  ],
+  "bad": []
+ },
+ {
+  "name": "bulan berbentuk nama: Des",
+  "mode": "newest",
+  "vouchers": [
+   {
+    "k": "4033011",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033011",
+    "pic": "",
+    "qty": 4
+   }
+  ],
+  "photos": [
+   {
+    "n": "4033011",
+    "c": 3,
+    "t": "7 Des 2026 08:05"
+   },
+   {
+    "n": "4033011(1)",
+    "c": 4,
+    "t": "7 Des 2026 15:30"
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033011",
+    "st": "ok",
+    "cnt": 4,
+    "n": 2
+   }
+  ],
+  "bad": []
+ },
+ {
+  "name": "hari/bulan terbukti dari data (20/11)",
+  "mode": "newest",
+  "vouchers": [
+   {
+    "k": "4033012",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033012",
+    "pic": "",
+    "qty": 2
+   }
+  ],
+  "photos": [
+   {
+    "n": "4033012",
+    "c": 1,
+    "t": "20/11/2026 08:00"
+   },
+   {
+    "n": "4033012(1)",
+    "c": 2,
+    "t": "03/12/2026 09:00"
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033012",
+    "st": "ok",
+    "cnt": 2,
+    "n": 2
+   }
+  ],
+  "bad": []
+ },
+ {
+  "name": "tanpa waktu: baris yang lebih belakang dianggap lebih baru",
+  "mode": "newest",
+  "vouchers": [
+   {
+    "k": "4033013",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L4033013",
+    "pic": "",
+    "qty": 2
+   }
+  ],
+  "photos": [
+   {
+    "n": "4033013",
+    "c": 1,
+    "t": ""
+   },
+   {
+    "n": "4033013(1)",
+    "c": 2,
+    "t": ""
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033013",
+    "st": "ok",
+    "cnt": 2,
+    "n": 2
+   }
+  ],
+  "bad": []
+ },
+ {
+  "name": "nama diawali angka tetap jalur v4: 7 angka pertama",
+  "mode": "newest",
+  "vouchers": [
+   {
+    "k": "4033014",
+    "tgl": "2026-12-07",
+    "sh": "1",
+    "gr": "A",
+    "item": "PIPA",
+    "mc": "",
+    "lo": "L",
+    "pic": "",
+    "qty": 5
+   }
+  ],
+  "photos": [
+   {
+    "n": "4033014_4033015",
+    "c": 5,
+    "t": "2026-12-07 08:00"
+   }
+  ],
+  "expect": [
+   {
+    "no": "4033014",
+    "st": "ok",
+    "cnt": 5,
+    "n": 1
+   }
+  ],
+  "bad": []
+ }
+]

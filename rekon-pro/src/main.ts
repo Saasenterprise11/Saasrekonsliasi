@@ -89,6 +89,7 @@ const ACT: Record<string, Handler> = {
   demo: () => { loadDemoData(); notify(); },
   reset: () => { if (confirm("Reset data voucher & foto?\nData yang dimuat di perangkat ini akan dihapus. Catatan tetap tersimpan.")) { resetData(); notify(); } },
   compare: () => { void compareNow(); },
+  "copy-bad": () => { void navigator.clipboard?.writeText(S.bad.join("\n")).then(() => toast(`${S.bad.length} nama disalin`), () => toast("Tidak bisa menyalin. Salin manual dari daftar.", "warn")); },
   grp: (el) => { setFilters({ gr: S.filters.gr === el.dataset.k ? "all" : String(el.dataset.k), st: "fu" }); S.tab = "list"; S.pg = 1; notify(); },
   "sync-save": () => {
     const v = $<HTMLInputElement>("#sheet-url")?.value ?? "";
@@ -170,7 +171,7 @@ const CHG: Record<string, (el: HTMLInputElement | HTMLSelectElement) => void> = 
   qadmiss: (el) => { S.qadMiss = (el as HTMLInputElement).checked; notify(); },
   role: (el) => setMe({ role: el.value as "shift" | "spv" | "admin" }),
   mygroup: (el) => setMe({ group: el.value }),
-  mode: (el) => setMode(el.value as "last" | "max"),
+  mode: (el) => setMode(el.value as "newest" | "last" | "max"),
   "file-v": (el) => { const f = (el as HTMLInputElement).files?.[0]; if (f) void importVoucherFile(f); el.value = ""; },
   "file-f": (el) => { const f = (el as HTMLInputElement).files?.[0]; if (f) void importPhotoFile(f); el.value = ""; },
   dt: (el) => { setFilters({ dt: el.value }); notify(); },

@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 5.13.0 — 2026-12-08
+**Pembacaan foto: nama berantakan dan "foto terbaru menang" (ts-3, Rust identik).**
+- **Nama foto toleran:** `IMG_4033996.jpg`, `No 4033996 (2)`, `'4033996` kini terbaca (sebelumnya dianggap tidak terbaca karena tidak diawali angka). Deretan angka lain (tanggal-jam) diabaikan; dua nomor berbeda dalam satu nama ditolak agar tidak salah cocok. Laporan voucher WMS tetap ketat seperti v4.
+- **Aturan baru "Foto terbaru" (bawaan):** bila satu voucher punya beberapa foto, foto terbaru yang dipakai. Bila foto terbaru gagal terbaca, status **OCR gagal** (tidak lagi diam-diam memakai foto lama). Aturan v4 tetap tersedia ("terbaru yang terbaca", "count terbesar"). Pengguna lama beralih ke bawaan baru.
+- **Waktu foto:** bulan berbentuk nama (Des, Desember, Okt, Mei...) dan jam bertitik (08.05) dikenali.
+- **Daftar nama foto tidak terbaca** lengkap di menu Data (bisa disalin).
+- Pengujian: 12 kasus tulisan tangan dan 47 vektor waktu dipakai bersama TypeScript dan Rust; paritas v4 tetap lulus; e2e baru `e2e-photo-names.py`. Total 157 tes unit TypeScript + 13 tes Rust.
+
 ## Log Aktivitas rekap (Team Shift)
 - Panel "Log aktivitas" di beranda Shift/Supervisor: status Rekap masuk / Menunggu / Terlambat / Gagal, Total record, Record baru, foto terakhir, dan sinkron terakhir.
 - Setiap penarikan Google Sheet dicatat ([SOURCE] [CHECK] [VERIFY] [SYNC] [ERROR]); pesan sama tidak menumpuk, hanya diperbarui waktunya.

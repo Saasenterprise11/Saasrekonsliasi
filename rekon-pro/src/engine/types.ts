@@ -1,7 +1,8 @@
 /** Tipe bersama untuk mesin rekonsiliasi (Rust/WASM dan TypeScript cadangan). */
 
 export type Status = "ok" | "no" | "cl" | "wl" | "ocr" | "or";
-export type DupMode = "last" | "max";
+/** newest: foto terbaru menang (disarankan); last: terakhir yang count-nya terbaca (v4); max: count terbesar. */
+export type DupMode = "newest" | "last" | "max";
 
 export interface RawVoucher {
   no: unknown;

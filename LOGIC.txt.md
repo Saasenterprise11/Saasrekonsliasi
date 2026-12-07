@@ -85,6 +85,25 @@ Hanya foto yang punya angka count yang bisa dipilih. Voucher dengan foto ganda d
 
 ---
 
+### Nama foto dan foto ganda — mesin ts-3 / Rust
+
+**Membaca nomor voucher dari nama foto.** Laporan WMS tetap dibaca ketat seperti v4. Nama foto (dibuat manusia/kamera) dibaca dua tahap:
+1. Aturan v4: nama diawali 7 angka (spasi di depan diabaikan), contoh `4033996`, `4033996(1)`, `4033996.JPG`.
+2. Bila tahap 1 gagal: diambil satu-satunya deretan **tepat 7 angka** di mana pun dalam nama, contoh `IMG_4033996.jpg`, `No 4033996 (2)`, `'4033996`. Deretan yang lebih panjang atau pendek diabaikan (mis. `IMG_20261207_080500` bukan voucher). Bila ada dua nomor berbeda dalam satu nama (mis. `foto 4033007 dan 4033008`), nama itu dinyatakan tidak terbaca agar tidak salah cocok.
+Nama yang tetap tidak terbaca ditampilkan lengkap di menu Data ("N nama foto tidak terbaca") dan diabaikan.
+
+**Foto ganda (satu nomor voucher, beberapa foto/baris).** Tiga aturan, dipilih di menu Data:
+
+| Aturan | Cara memilih | Catatan |
+|---|---|---|
+| **Foto terbaru** (bawaan) | Foto dengan waktu paling baru; waktu sama/tak terbaca: baris yang lebih belakang | Bila foto terbaru gagal terbaca count-nya, statusnya **OCR gagal**; foto lama tidak dipakai diam-diam |
+| Terbaru yang terbaca (v4) | Foto terbaru di antara yang count-nya terbaca | Perilaku asli v4 |
+| Count terbesar | Count terbesar | Perilaku asli v4 |
+
+Pilihan tersimpan per perangkat; pengguna lama otomatis beralih ke bawaan baru "Foto terbaru".
+
+Format waktu juga mengenali bulan berbentuk nama: `7 Des 2026 08:05`, `07-Okt-2026 14.30`, `Rabu, 7 Desember 2026 8:05 PM`, dan jam dengan titik (`08.05`).
+
 ### Pembacaan waktu foto (kolom Tanggal Foto) — mesin ts-2 / Rust
 
 Mode "terakhir difoto" memilih foto berdasarkan waktu. Mesin membaca waktu dengan aturan berikut (hasilnya diuji identik di TypeScript dan Rust dengan `fixtures/time-vectors.json`):

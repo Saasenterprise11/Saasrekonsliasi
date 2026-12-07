@@ -54,3 +54,19 @@ fn vektor_waktu_sama_dengan_typescript() {
         assert_eq!(vtk_with(t, order), v["key"].as_f64().unwrap(), "vektor {t:?} [{}]", v["order"]);
     }
 }
+
+#[test]
+fn kasus_v5_tulisan_tangan() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!("../../fixtures/v5-cases.json")).expect("v5 rusak");
+    assert!(cases.len() >= 10);
+    for c in &cases {
+        let name = c["name"].as_str().unwrap();
+        let input: ReconInput = serde_json::from_value(serde_json::json!({
+            "vouchers": c["vouchers"], "photos": c["photos"], "mode": c["mode"]
+        })).expect("input");
+        let out = reconcile(&input);
+        let rows: Vec<Value> = out.rows.iter().filter(|r| r.st != "or").map(|r| serde_json::json!({"no": r.no, "st": r.st, "cnt": r.cnt, "n": r.n})).collect();
+        assert_eq!(Value::Array(rows), c["expect"], "{name}: baris");
+        assert_eq!(serde_json::to_value(&out.bad).unwrap(), c["bad"], "{name}: nama tidak terbaca");
+    }
+}

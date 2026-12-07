@@ -62,7 +62,7 @@ export interface AppState {
 }
 
 // Kunci sama dengan aplikasi lama supaya data di browser yang sama tetap terbaca.
-const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md", sync: "rkp.sync", log: "rkp.log2" } as const;
+const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md2", sync: "rkp.sync", log: "rkp.log2" } as const;
 
 let storeErr = false;
 function jget<T>(k: string, d: T): T {
@@ -106,7 +106,7 @@ export function initState(engine: Engine) {
     engine, view: location.hash === "#/data" && me?.role !== "shift" ? "data" : "home", tab: "list", qadView: "now", qadMiss: true,
     me: me && me.role ? me : { role: "admin", group: "A", name: "Admin Gudang" },
     v: saved.v ?? [], f: saved.f ?? [], at: saved.at ?? "", demo: !!saved.demo,
-    md: jget<DupMode>(K.md, "last"),
+    md: jget<DupMode>(K.md, "newest"),
     rows: [], bad: [], outOfRange: 0, checks: [], vi: [], fi: [],
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),

@@ -43,6 +43,34 @@ fn js_trim(s: &str) -> &str {
 
 /// 7 angka dari depan; spasi biasa dan NBSP diabaikan, karakter lain menghentikan.
 /// "4033996(1)" -> 4033996, "23323 54" -> 2332354, "ABC123" -> None.
+/// Cadangan untuk nama foto yang ditolak v4: satu-satunya deretan TEPAT 7 angka di mana pun dalam nama.
+/// Dua nomor berbeda -> tidak terbaca (agar tidak salah cocok).
+fn vkey_loose(raw: &str) -> Option<String> {
+    let b = raw.as_bytes();
+    let mut found: Option<&str> = None;
+    let mut i = 0;
+    while i < b.len() {
+        if b[i].is_ascii_digit() {
+            let mut j = i;
+            while j < b.len() && b[j].is_ascii_digit() { j += 1; }
+            if j - i == 7 {
+                let r = &raw[i..j];
+                if let Some(f) = found { if f != r { return None; } }
+                found = Some(r);
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    found.map(|x| x.to_string())
+}
+
+/// Nomor voucher dari NAMA FOTO (dibuat manusia/kamera): v4 dulu, lalu pembaca toleran.
+pub fn photo_key(raw: &str) -> Option<String> {
+    vkey(raw).or_else(|| vkey_loose(raw))
+}
+
 pub fn vkey(raw: &str) -> Option<String> {
     let mut d = String::with_capacity(7);
     for c in js_trim(raw).chars() {
@@ -100,7 +128,24 @@ fn re_iso() -> &'static Regex {
 fn re_slash() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"([0-9]+)[^0-9]([0-9]+)[^0-9]([0-9]{4})(?:[^0-9]+([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?\s*([AaPp][Mm])?)?").unwrap()
+        Regex::new(r"([0-9]+)[^0-9]([0-9]+)[^0-9]([0-9]{4})(?:[^0-9]+([0-9]{1,2})[:.]([0-9]{2})(?:[:.]([0-9]{2}))?\s*([AaPp][Mm])?)?").unwrap()
+    })
+}
+
+/// Bulan berbentuk nama (Indonesia/Inggris): "7 Des 2026 08:05", "07-Okt-2026", "Rabu, 7 Desember 2026 8.05 PM".
+fn re_text() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"([0-9]{1,2})[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+([0-9]{4})(?:[^0-9]+([0-9]{1,2})[:.]([0-9]{2})(?:[:.]([0-9]{2}))?\s*([AaPp][Mm])?)?").unwrap()
+    })
+}
+
+fn month_num(name: &str) -> Option<i64> {
+    let k: String = name.chars().take(3).collect::<String>().to_ascii_lowercase();
+    Some(match k.as_str() {
+        "jan" => 1, "feb" => 2, "mar" => 3, "apr" => 4, "mei" | "may" => 5, "jun" => 6, "jul" => 7,
+        "agu" | "agt" | "aug" => 8, "sep" => 9, "okt" | "oct" => 10, "nov" => 11, "des" | "dec" => 12,
+        _ => return None,
     })
 }
 
@@ -140,6 +185,16 @@ fn parse_time(t: &str, order: DateOrder) -> Option<Parts> {
         if (20000.0..80000.0).contains(&v) { from_serial(v) } else { return None; }
     } else if let Some(c) = re_iso().captures(s) {
         Parts { y: num(&c, 1), m: num(&c, 2), d: num(&c, 3), hh: num(&c, 4), mi: num(&c, 5), ss: num(&c, 6) }
+    } else if let Some(c) = re_text().captures(s) {
+        let mut hh = num(&c, 4);
+        if let Some(ap) = c.get(7) {
+            if hh < 1 || hh > 12 { return None; }
+            let pm = ap.as_str().eq_ignore_ascii_case("pm");
+            if pm && hh < 12 { hh += 12; }
+            if !pm && hh == 12 { hh = 0; }
+        }
+        let mon = month_num(c.get(2).unwrap().as_str())?;
+        Parts { y: num(&c, 3), m: mon, d: num(&c, 1), hh, mi: num(&c, 5), ss: num(&c, 6) }
     } else if let Some(c) = re_slash().captures(s) {
         let (a, b) = (num(&c, 1), num(&c, 2));
         let mut hh = num(&c, 4);
@@ -275,6 +330,7 @@ pub struct PreparedPhotos {
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum DupMode {
+    Newest,
     Last,
     Max,
 }
@@ -384,13 +440,19 @@ struct Cand {
 }
 
 fn pick(a: &[Cand], mode: DupMode) -> Option<&Cand> {
+    // "newest": foto paling baru menang, walau count-nya gagal terbaca (status OCR gagal).
+    if mode == DupMode::Newest {
+        let mut it = a.iter();
+        let first = it.next()?;
+        return Some(it.fold(first, |p, x| if x.tk >= p.tk { x } else { p }));
+    }
     let mut with = a.iter().filter(|x| x.c.is_some());
     let first = with.next()?;
     Some(match mode {
         // terbesar: seri -> yang lebih dulu bertahan
         DupMode::Max => with.fold(first, |p, x| if x.c > p.c { x } else { p }),
         // terakhir difoto: waktu sama -> yang di urutan belakang menang
-        DupMode::Last => with.fold(first, |p, x| if x.tk >= p.tk { x } else { p }),
+        DupMode::Last | DupMode::Newest => with.fold(first, |p, x| if x.tk >= p.tk { x } else { p }),
     })
 }
 
@@ -416,7 +478,7 @@ pub fn reconcile(input: &ReconInput) -> ReconOutput {
     let mut bad: Vec<String> = Vec::new();
     let mut fm: HashMap<String, Vec<Cand>> = HashMap::new();
     for p in &input.photos {
-        match vkey(&p.n) {
+        match photo_key(&p.n) {
             None => bad.push(p.n.clone()),
             Some(k) => fm.entry(k).or_default().push(Cand {
                 n: p.n.clone(),
@@ -447,7 +509,7 @@ pub fn reconcile(input: &ReconInput) -> ReconOutput {
             let d = cnt.map(|c| c - v.qty);
             let st = if a.is_empty() {
                 "no"
-            } else if p.is_none() {
+            } else if cnt.is_none() {
                 "ocr"
             } else {
                 match d {
@@ -529,12 +591,12 @@ fn time_issues(fm: &HashMap<String, Vec<Cand>>, vset: &std::collections::HashSet
             "Ada tanggal yang jelas berformat hari/bulan dan ada yang jelas bulan/hari. Pemilihan foto terakhir bisa keliru.",
             "Samakan format kolom Tanggal Foto di rekap, lalu impor ulang."));
     }
-    if mode != DupMode::Last { return a; }
+    if mode == DupMode::Max { return a; }
     let other = if order == DateOrder::Mdy { DateOrder::Dmy } else { DateOrder::Mdy };
     let (mut unreadable, mut dependent) = (0, 0);
     for (k, cands) in fm {
         if !vset.contains(k.as_str()) { continue; }
-        let w: Vec<&Cand> = cands.iter().filter(|x| x.c.is_some()).collect();
+        let w: Vec<&Cand> = cands.iter().filter(|x| mode == DupMode::Newest || x.c.is_some()).collect();
         if w.len() < 2 { continue; }
         if w.iter().any(|x| x.tk == 0.0) { unreadable += 1; continue; }
         if state != OrderState::Ambiguous { continue; }

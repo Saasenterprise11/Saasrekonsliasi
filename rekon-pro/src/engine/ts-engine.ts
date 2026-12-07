@@ -12,9 +12,9 @@ export const GROUPS = ["A", "B", "C", "D"] as const;
 const fmt = (n: number) => Number(n).toLocaleString("id-ID");
 
 /** 7 angka dari depan; spasi dan NBSP diabaikan. "4033996(1)" → "4033996". */
-export function vkey(n: unknown): string | null {
+function vkeyV4(raw: string): string | null {
   let d = "";
-  for (const c of String(n == null ? "" : n).trim()) {
+  for (const c of raw.trim()) {
     if (c >= "0" && c <= "9") {
       d += c;
       if (d.length === 7) return d;
@@ -23,12 +23,44 @@ export function vkey(n: unknown): string | null {
   return null;
 }
 
+/**
+ * Cadangan untuk nama yang ditolak v4 (tidak diawali angka): ambil satu-satunya deretan TEPAT 7 angka di mana pun dalam nama
+ * (mis. IMG_4033996.jpg, No 4033996 (2), '4033996). Deretan lebih panjang/pendek diabaikan (mis. 20261207). Bila ada dua nomor
+ * berbeda, dianggap tidak terbaca agar tidak salah cocok.
+ */
+function vkeyLoose(s: string): string | null {
+  let found: string | null = null;
+  for (let i = 0; i < s.length;) {
+    if (s[i] >= "0" && s[i] <= "9") {
+      let j = i;
+      while (j < s.length && s[j] >= "0" && s[j] <= "9") j++;
+      if (j - i === 7) { const r = s.slice(i, j); if (found !== null && found !== r) return null; found = r; }
+      i = j;
+    } else i++;
+  }
+  return found;
+}
+
+/** Nomor voucher dari laporan WMS (diekspor mesin, formatnya konsisten): tetap ketat seperti v4. */
+export function vkey(n: unknown): string | null {
+  return vkeyV4(String(n == null ? "" : n));
+}
+
+/** Nomor voucher dari NAMA FOTO (dibuat manusia/kamera, sering berantakan): v4 dulu, lalu pembaca toleran. */
+export function photoKey(n: unknown): string | null {
+  const s = String(n == null ? "" : n);
+  return vkeyV4(s) ?? vkeyLoose(s);
+}
+
 export type DateOrder = "mdy" | "dmy";
 /** none: tak ada tanggal bergaris miring; clear: urutan terbukti dari data; ambiguous: semua ≤ 12 (ditebak); mixed: bukti saling bertentangan. */
 export type OrderState = "none" | "clear" | "ambiguous" | "mixed";
 
 const RE_ISO = /(?:^|[^0-9])(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/;
-const RE_SLASH = /(\d+)\D(\d+)\D(\d{4})(?:\D+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?)?/;
+const RE_SLASH = /(\d+)\D(\d+)\D(\d{4})(?:\D+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([AaPp][Mm])?)?/;
+/** Bulan berbentuk nama (Indonesia/Inggris): "7 Des 2026 08:05", "07-Okt-2026", "Rabu, 7 Desember 2026 8.05 PM". */
+const RE_TEXT = /(\d{1,2})[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+(\d{4})(?:[^0-9]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([AaPp][Mm])?)?/;
+const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, agt: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
 const RE_SERIAL = /^\d+(\.\d+)?$/;
 
 interface Parts { y: number; m: number; d: number; hh: number; mi: number; ss: number }
@@ -58,13 +90,20 @@ function parseTime(t: unknown, order: DateOrder): Parts | null {
     const iso = RE_ISO.exec(s);
     if (iso) p = { y: +iso[1], m: +iso[2], d: +iso[3], hh: +(iso[4] ?? 0), mi: +(iso[5] ?? 0), ss: +(iso[6] ?? 0) };
     else {
-      const m = RE_SLASH.exec(s);
+      const tx = RE_TEXT.exec(s);
+      const m = tx ?? RE_SLASH.exec(s);
       if (m) {
-        const a = +m[1], b = +m[2];
         let hh = +(m[4] ?? 0);
         const ap = m[7]?.toLowerCase();
         if (ap) { if (hh < 1 || hh > 12) return null; if (ap === "pm" && hh < 12) hh += 12; if (ap === "am" && hh === 12) hh = 0; }
-        p = { y: +m[3], m: order === "mdy" ? a : b, d: order === "mdy" ? b : a, hh, mi: +(m[5] ?? 0), ss: +(m[6] ?? 0) };
+        if (tx) {
+          const mon = MONTHS[tx[2].slice(0, 3).toLowerCase()];
+          if (!mon) return null;
+          p = { y: +tx[3], m: mon, d: +tx[1], hh, mi: +(tx[5] ?? 0), ss: +(tx[6] ?? 0) };
+        } else {
+          const a = +m[1], b = +m[2];
+          p = { y: +m[3], m: order === "mdy" ? a : b, d: order === "mdy" ? b : a, hh, mi: +(m[5] ?? 0), ss: +(m[6] ?? 0) };
+        }
       }
     }
   }
@@ -143,7 +182,7 @@ function reconcile({ vouchers, photos, mode, date_order }: ReconInput): ReconOut
   const order = inferred.order;
   const fm = new Map<string, Cand[]>();
   for (const r of photos) {
-    const k = vkey(r.n);
+    const k = photoKey(r.n);
     if (!k) { bad.push(r.n); continue; }
     let a = fm.get(k);
     if (!a) fm.set(k, (a = []));
@@ -151,6 +190,8 @@ function reconcile({ vouchers, photos, mode, date_order }: ReconInput): ReconOut
   }
 
   const pick = (a: Cand[]): Cand | null => {
+    // "newest": foto paling baru menang, walau count-nya gagal terbaca (status OCR gagal), bukan diam-diam memakai foto lama.
+    if (mode === "newest") return a.length ? a.reduce((p, x) => (x.tk >= p.tk ? x : p)) : null;
     const w = a.filter((x) => x.c != null);
     if (!w.length) return null;
     return mode === "max"
@@ -169,7 +210,7 @@ function reconcile({ vouchers, photos, mode, date_order }: ReconInput): ReconOut
     const p = a.length ? pick(a) : null;
     const cnt = p ? p.c : null;
     const d = p && p.c != null ? p.c - v.qty : null;
-    const st: Status = !a.length ? "no" : !p ? "ocr" : (d as number) > 0 ? "cl" : (d as number) < 0 ? "wl" : "ok";
+    const st: Status = !a.length ? "no" : !p || p.c == null ? "ocr" : (d as number) > 0 ? "cl" : (d as number) < 0 ? "wl" : "ok";
     return {
       no: v.k, tgl: v.tgl, sh: v.sh, gr: v.gr, item: v.item, mc: v.mc, lo: v.lo, pic: v.pic,
       qty: v.qty, n: a.length, cnt, ft: p ? p.t : a[0] ? a[0].t : "",
@@ -200,12 +241,12 @@ function reconcile({ vouchers, photos, mode, date_order }: ReconInput): ReconOut
 function timeIssues(fm: Map<string, Cand[]>, vset: Set<string>, mode: string, order: DateOrder, state: OrderState): Issue[] {
   const a: Issue[] = [];
   if (state === "mixed") a.push({ lv: "warn", t: "Format tanggal foto tidak konsisten", d: "Ada tanggal yang jelas berformat hari/bulan dan ada yang jelas bulan/hari. Pemilihan foto terakhir bisa keliru.", fx: "Samakan format kolom Tanggal Foto di rekap, lalu impor ulang." });
-  if (mode !== "last") return a;
+  if (mode === "max") return a;
   const other: DateOrder = order === "mdy" ? "dmy" : "mdy";
   let unreadable = 0, dependent = 0;
   fm.forEach((cands, k) => {
     if (!vset.has(k)) return;
-    const w = cands.filter((x) => x.c != null);
+    const w = mode === "newest" ? cands : cands.filter((x) => x.c != null);
     if (w.length < 2) return;
     if (w.some((x) => x.tk === 0)) { unreadable++; return; }
     if (state !== "ambiguous") return;
@@ -241,7 +282,7 @@ function checks(V: Voucher[], R: Row[], bad: string[], out: number): Issue[] {
 
 export const tsEngine: Engine = {
   kind: "typescript",
-  version: "ts-2",
+  version: "ts-3",
   prepareVouchers,
   preparePhotos,
   reconcile,
