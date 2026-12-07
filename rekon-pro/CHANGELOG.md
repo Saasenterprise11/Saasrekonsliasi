@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 5.11.2 — 2026-12-07
+- **Perbaikan menu Ekspor terpotong di ponsel:** menu (Lori tanpa foto, Salin hasil, Ekspor CSV) tidak lagi keluar layar. Di ponsel menu dijangkarkan ke tepi kanan baris aksi; di layar lebar tetap di bawah tombol. Diuji pada lebar 320/360/412/600/768/1024/1366.
+- `e2e-responsive.py` kini memastikan menu Ekspor selalu berada di dalam layar.
+
 ## 5.11.1 — 2026-12-07
 - **Daftar ponsel lebih ringkas:** baris Sesuai jadi satu baris angka ("1.440 → 1.440 · tanpa selisih"); baris bermasalah tetap menampilkan WMS/Count/Selisih sehingga menonjol dan lebih sedikit scroll.
 - **Target sentuh ≥ 44px:** chip peringatan data, tautan Hubungkan Google Sheet, ringkasan lipat ("Panduan", "Cara membagikan Sheet"), dan tombol paginasi diperbesar area sentuhnya.

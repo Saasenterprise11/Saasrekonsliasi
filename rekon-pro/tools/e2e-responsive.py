@@ -16,8 +16,11 @@ with sync_playwright() as p:
         pg.screenshot(path=f"/tmp/{name}-home.png")
         ovf=pg.evaluate("document.documentElement.scrollWidth>innerWidth")
         small=pg.evaluate("""[...document.querySelectorAll('button,a,select,input')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&getComputedStyle(e).visibility!='hidden'&&e.offsetParent&&(r.height<40)&&!e.classList.contains('hit')&&!e.closest('[hidden]')}).length""") if touch else "n/a"
+        mv=None
+        if pg.locator("details.menu summary").count():
+            pg.click("details.menu summary"); mv=pg.evaluate("(()=>{const m=document.querySelector('details.menu[open] > div').getBoundingClientRect();return m.left>=0&&m.right<=innerWidth})()"); pg.click("details.menu summary")
         pg.locator("[data-act=open]:visible").first.click(); pg.wait_for_timeout(400)
         pg.screenshot(path=f"/tmp/{name}-drawer.png")
-        print(name,"overflowX:",ovf,"touch<40px:",small,"errors:",errs)
+        print(name,"overflowX:",ovf,"touch<40px:",small,"menu_ekspor_in_view:",mv,"errors:",errs)
         ctx.close()
     b.close()

@@ -38,7 +38,7 @@ export function issues(list: Issue[]): string {
 }
 
 const pageHead = (title: string, sub: string, actions = "") =>
-  `<div class="mb-4 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><h1 class="text-lg font-semibold tracking-tight">${title}</h1><p class="mt-0.5 text-[13px] text-muted">${sub}</p></div><div class="flex flex-wrap items-center gap-2">${actions}</div></div>`;
+  `<div class="mb-4 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><h1 class="text-lg font-semibold tracking-tight">${title}</h1><p class="mt-0.5 text-[13px] text-muted">${sub}</p></div><div class="relative flex w-full flex-wrap items-center gap-2 sm:w-auto">${actions}</div></div>`;
 
 const panel = (title: string, sub: string, body: string, right = "") =>
   `<section class="card"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5"><div><h3 class="text-sm font-semibold">${title}</h3><p class="text-xs text-muted">${sub}</p></div>${right}</div><div class="p-3">${body}</div></section>`;
@@ -155,8 +155,8 @@ export function homeView(): string {
   const { me, rows, filters: f, notes } = S;
   const ready = S.v.length && S.f.length;
   const mi = "tap w-full px-3 py-2 text-left text-[13px] hover:bg-hover";
-  const menu = ready && me.role === "shift" ? `<button class="btn" data-act="lori">Lori tanpa foto</button>` : ready ? `<details class="menu relative"><summary class="btn list-none [&::-webkit-details-marker]:hidden">Ekspor <span aria-hidden="true" class="text-faint">▾</span></summary>
-    <div class="absolute right-0 z-20 mt-1 w-52 rounded-md border border-line bg-surface py-1 shadow-md"><button class="${mi}" data-act="lori">Lori tanpa foto</button><button class="${mi}" data-act="copy">Salin hasil (Sheet/Excel)</button>${isLead(me) ? `<button class="${mi}" data-act="csv">Ekspor CSV</button>` : ""}</div></details>` : "";
+  const menu = ready && me.role === "shift" ? `<button class="btn" data-act="lori">Lori tanpa foto</button>` : ready ? `<details class="menu sm:relative"><summary class="btn list-none [&::-webkit-details-marker]:hidden">Ekspor <span aria-hidden="true" class="text-faint">▾</span></summary>
+    <div class="absolute right-0 top-full z-20 mt-1 w-52 max-w-full rounded-md border border-line bg-surface py-1 shadow-md sm:top-auto sm:max-w-none"><button class="${mi}" data-act="lori">Lori tanpa foto</button><button class="${mi}" data-act="copy">Salin hasil (Sheet/Excel)</button>${isLead(me) ? `<button class="${mi}" data-act="csv">Ekspor CSV</button>` : ""}</div></details>` : "";
   let h = pageHead(me.role === "shift" ? "Tugas hari ini" : me.role === "spv" ? "Antrian tindak lanjut" : "Rekonsiliasi voucher",
     me.role === "shift" ? `Grup ${esc(me.group)} · ${fD(todayISO())}. Selesaikan voucher yang selisih atau belum ada foto.` : me.role === "spv" ? "Voucher yang belum beres, per grup dan shift. Tandai sudah dicek setelah ditindaklanjuti." : "Qty voucher WMS dibandingkan hasil counting foto. Kelola sumber data dan kesehatannya di sini.",
     `${S.sync.url ? `<button class="btn btn-primary" data-act="compare"${S.sync.status === "loading" ? " disabled" : ""}>${icon("sync", S.sync.status === "loading" ? "animate-spin" : "")}Compare</button>` : ""}${canImport(me) ? `<a class="btn ${ready || S.sync.url ? "" : "btn-primary"}" href="#/data">Import data</a>` : ""}${menu}`);
