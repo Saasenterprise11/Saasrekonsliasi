@@ -151,6 +151,28 @@ export function dataView(): string {
 
 // --------------------------------------------------------------------- home
 
+/** Log Aktivitas sistem: Team Shift melihat apakah rekap dari Google Sheet sudah masuk. */
+export function activityLogView(): string {
+  const sy = S.sync;
+  const hm = (iso: string) => (iso ? new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "–");
+  const stale = sy.verified ? Date.now() - Date.parse(sy.verified) > 3 * 60_000 : false;
+  const state = !sy.url ? ["Belum terhubung", "bg-st-wl-bg text-st-wl"]
+    : sy.status === "err" ? ["Gagal tarik data", "bg-st-no-bg text-st-no"]
+    : !sy.verified ? ["Menunggu data", "bg-st-wl-bg text-st-wl"]
+    : stale ? ["Terlambat", "bg-st-wl-bg text-st-wl"]
+    : ["Rekap masuk", "bg-st-ok-bg text-st-ok"];
+  const color: Record<string, string> = { SYSTEM: "text-st-ok", SOURCE: "text-ink-2", CHECK: "text-ink-2", VERIFY: "text-st-wl", SYNC: "text-st-ok", ERROR: "text-st-no" };
+  const lines = [...S.log].reverse().slice(0, 12).map((e) => `<li class="flex gap-2 py-0.5"><span class="tnum shrink-0 text-muted">${hm(e.t)}</span><span class="${color[e.k]} min-w-0"><b>[${e.k}]</b> ${esc(e.m)}${e.n && e.n > 1 ? ` <span class="text-muted">×${e.n}</span>` : ""}</span></li>`).join("");
+  return `<section class="card mb-4 p-4" aria-label="Log aktivitas sistem">
+    <div class="flex items-center justify-between gap-3"><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Log aktivitas · rekap masuk?</h2><span class="badge ${state[1]}" role="status">${state[0]}</span></div>
+    <div class="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line text-[13px]">
+      <div class="bg-surface p-2.5"><div class="text-xs text-muted">Total record</div><div class="num text-lg font-semibold">${sy.verified ? fmt(sy.rows) : "–"}</div></div>
+      <div class="bg-surface p-2.5"><div class="text-xs text-muted">Record baru</div><div class="num text-lg font-semibold ${sy.fresh ? "text-st-ok" : ""}">${sy.verified ? fmt(sy.fresh) : "–"}</div></div></div>
+    <ul class="mt-3 max-h-56 list-none overflow-y-auto rounded-md bg-surface-2 px-3 py-2 font-mono text-[12px] leading-5" aria-live="polite">${lines || `<li class="text-muted">Belum ada aktivitas</li>`}</ul>
+    <div class="mt-2 flex flex-wrap justify-between gap-x-3 text-xs text-muted"><span>Foto terakhir: ${esc(sy.lastPhoto || "–")}</span><span>Sinkron terakhir: ${sy.verified ? hm(sy.verified) : "Belum terverifikasi"}</span></div>
+  </section>`;
+}
+
 export function homeView(): string {
   const { me, rows, filters: f, notes } = S;
   const ready = S.v.length && S.f.length;
@@ -164,6 +186,8 @@ export function homeView(): string {
     const n = 0;
     h += `<div class="mb-3 flex gap-3 rounded-md border border-line bg-surface-2 p-3 text-[13px]" role="status"><div class="min-w-0"><b>Shift hari ini · ${fD(todayISO())} · Grup ${esc(me.group)}</b><div class="text-muted">${n ? `${fmt(n)} voucher hari ini. Data hari sebelumnya tidak ditampilkan.` : "Belum ada voucher hari ini. Tampilan terisi setelah data hari ini diimpor; data hari sebelumnya tidak ditampilkan."}</div></div></div>`;
   }
+
+  if (me.role !== "admin") h += activityLogView();
 
   if (!ready) {
     return h + `<div class="card grid place-items-center gap-3 px-6 py-12 text-center"><span class="grid size-12 place-items-center rounded-full bg-brand-50 text-brand">${icon("file", "size-6")}</span><div><b class="block text-base text-ink">Belum ada data untuk direkonsiliasi</b><span class="mx-auto mt-1 block max-w-sm text-[13px] text-muted">Muat laporan voucher dari WMS dan rekap foto Counthings. Hasil tampil otomatis setelah keduanya masuk.</span></div><div class="flex flex-wrap justify-center gap-2"><a class="btn btn-primary" href="#/data">Import data</a><button class="btn" data-act="demo">Coba data contoh</button></div></div>`;

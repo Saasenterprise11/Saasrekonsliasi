@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Log Aktivitas rekap (Team Shift)
+- Panel "Log aktivitas" di beranda Shift/Supervisor: status Rekap masuk / Menunggu / Terlambat / Gagal, Total record, Record baru, foto terakhir, dan sinkron terakhir.
+- Setiap penarikan Google Sheet dicatat ([SOURCE] [CHECK] [VERIFY] [SYNC] [ERROR]); pesan sama tidak menumpuk, hanya diperbarui waktunya.
+
 ## 5.12.0 — 2026-12-07
 **Mesin pencocokan lebih tajam (ts-2, Rust identik).**
 - **Bug nyata diperbaiki:** waktu foto format ISO (`2026-12-07 15:00`) terbaca 0 sehingga foto terakhir salah pilih (voucher sesuai tampil "Counthings kurang"); format `dd/mm/yyyy` terbaca bulan/hari; AM/PM dan nomor seri Excel diabaikan. Kini semuanya terbaca benar, termasuk detik.

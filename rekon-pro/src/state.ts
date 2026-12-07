@@ -12,7 +12,13 @@ export interface SyncState {
   last: string;         // ISO waktu tarik terakhir yang berhasil
   rows: number;         // jumlah baris foto yang terbaca pada tarikan terakhir
   err: string;
+  fresh: number;        // foto baru yang masuk pada tarikan terakhir
+  lastPhoto: string;    // waktu foto terakhir di rekap (apa adanya dari Sheet)
+  verified: string;     // ISO waktu terakhir isi rekap terverifikasi (terbaca valid)
 }
+
+/** Satu baris Log Aktivitas sistem (dilihat Team Shift untuk memastikan rekap masuk). */
+export interface ActEntry { t: string; k: "SYSTEM" | "SOURCE" | "CHECK" | "VERIFY" | "SYNC" | "ERROR"; m: string; n?: number }
 
 export interface Toast { msg: string; kind: "ok" | "warn" }
 
@@ -42,11 +48,12 @@ export interface AppState {
   storeErr: boolean;
   busy: boolean;
   sync: SyncState;
+  log: ActEntry[];
   toast: Toast | null;
 }
 
 // Kunci sama dengan aplikasi lama supaya data di browser yang sama tetap terbaca.
-const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md", sync: "rkp.sync" } as const;
+const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md", sync: "rkp.sync", log: "rkp.log" } as const;
 
 let storeErr = false;
 function jget<T>(k: string, d: T): T {
@@ -63,6 +70,16 @@ export let S: AppState;
 let renderFn: () => void = () => {};
 let toastFn: () => void = () => {};
 export const setRenderer = (fn: () => void, onToast: () => void) => { renderFn = fn; toastFn = onToast; };
+const LOG_MAX = 40;
+/** Catat aktivitas. Pesan yang sama dengan entri terakhir jenisnya hanya diperbarui waktunya (tidak menumpuk tiap menit). */
+export function logAct(k: ActEntry["k"], m: string) {
+  const now = new Date().toISOString();
+  const last = [...S.log].reverse().find((e) => e.k === k);
+  if (last && last.m === m) { last.t = now; last.n = (last.n ?? 1) + 1; }
+  else S.log.push({ t: now, k, m });
+  if (S.log.length > LOG_MAX) S.log.splice(0, S.log.length - LOG_MAX);
+  jset(K.log, S.log);
+}
 export const notify = () => { S.storeErr = storeErr; renderFn(); };
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -85,8 +102,10 @@ export function initState(engine: Engine) {
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
-    sync: { url: "", on: true, status: "idle", last: "", rows: 0, err: "", ...jget<Partial<SyncState>>(K.sync, {}) },
+    sync: { url: "", on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", ...jget<Partial<SyncState>>(K.sync, {}) },
+    log: jget<ActEntry[]>(K.log, []).slice(-LOG_MAX),
   };
+  logAct("SYSTEM", "Sistem dimulai");
   S.sync.status = "idle"; S.sync.err = "";
   if (!(S.v.length && S.f.length)) {
     const d = demoData();
@@ -210,7 +229,8 @@ export const SYNC_EVERY_MS = 60_000;
 const saveSync = () => jset(K.sync, { url: S.sync.url, on: S.sync.on });
 
 export function setSync(patch: Partial<Pick<SyncState, "url" | "on">>) {
-  S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0 } : {}) };
+  S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0, fresh: 0, lastPhoto: "", verified: "" } : {}) };
+  if (patch.url !== undefined) logAct("SOURCE", patch.url ? "Sumber Google Sheet dihubungkan" : "Sumber Google Sheet diputus");
   saveSync();
 }
 
@@ -249,6 +269,8 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
   if (!ref || syncing || (o.auto && S.demo)) return "skipped";
   syncing = true;
   if (!o.auto) { S.sync.status = "loading"; notify(); }
+  const before = new Set(S.f.map((p) => p.n));
+  const hadBefore = !S.demo && before.size > 0;
   try {
     const text = await fetchSheetCsv(ref);
     const rowsIn = csvToRows(text);
@@ -258,11 +280,18 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     if (!ing.ok) {
       const i = ing.issues[0];
       S.sync.status = "err"; S.sync.err = [i?.t, i?.fx].filter(Boolean).join(". ") || "Rekap tidak valid. Periksa judul kolom (Nama Foto, Total Count, Tanggal Foto).";
+      logAct("VERIFY", "Data ditolak: " + S.sync.err);
       return "error";
     }
     S.sync.status = "ok"; S.sync.err = ""; S.sync.last = new Date().toISOString(); S.sync.rows = ing.photos.length;
+    const fresh = hadBefore ? ing.photos.filter((p) => !before.has(p.n)).length : ing.photos.length;
+    S.sync.fresh = fresh; S.sync.verified = S.sync.last;
+    S.sync.lastPhoto = [...ing.photos].reverse().find((p) => p.t)?.t ?? "";
+    logAct("CHECK", "Rekap terbaru dibaca dari Google Sheet");
+    logAct("VERIFY", `Data valid: ${ing.photos.length} foto terbaca`);
     const same = !S.demo && JSON.stringify(ing.photos) === JSON.stringify(S.f);
-    if (same) return "same";
+    if (same) { logAct("SYNC", "Tidak ada data baru masuk"); return "same"; }
+    logAct("SYNC", hadBefore ? `${fresh} data baru masuk (total ${ing.photos.length})` : `Data awal dimuat: ${ing.photos.length} foto`);
     dropDemo(); S.f = ing.photos;
     const pg = S.pg;
     commit();
@@ -272,6 +301,7 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     // Sheet privat: Google mengalihkan ke halaman login lalu browser memblokirnya (TypeError). Itu hampir selalu soal izin, bukan koneksi.
     const code: SyncFailure = e instanceof SyncError ? e.code : typeof navigator !== "undefined" && navigator.onLine === false ? "OFFLINE" : "SHARE";
     S.sync.status = "err"; S.sync.err = SYNC_MESSAGES[code];
+    logAct("ERROR", SYNC_MESSAGES[code]);
     return "error";
   } finally {
     syncing = false;
