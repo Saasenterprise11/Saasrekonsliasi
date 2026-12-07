@@ -4,7 +4,7 @@ import {
   GROUPS, ROLE_LABEL, STATUS_HELP, STATUS_KEYS, STATUS_LABEL, type Role,
   canImport, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, todayISO,
 } from "../domain";
-import { S } from "../state";
+import { S, SYNC_EVERY_MS } from "../state";
 import { dcls, esc, fD, fDT, fmt, icon, pctS, sgn, shortItem, type IconName } from "./format";
 
 export const QUICK = ["Foto diulang", "Voucher dikoreksi", "Menunggu konfirmasi QAD", "Qty sudah dicek ulang", "Lori tidak ditemukan"];
@@ -101,14 +101,14 @@ const syncStatus = () => {
   if (sy.status === "loading") return `<span class="spin"></span>Menarik rekap foto…`;
   if (sy.status === "err") return `<span class="text-st-no">${esc(sy.err)}</span>`;
   if (!sy.url) return "";
-  return `Terhubung${sy.rows ? ` · ${fmt(sy.rows)} baris terbaca` : ""}${sy.on ? " · otomatis tiap 1 menit" : " · refresh otomatis mati"}${syncClock() ? ` · terakhir ${syncClock()}` : ""}`;
+  return `Terhubung${sy.rows ? ` · ${fmt(sy.rows)} baris terbaca` : ""}${sy.on ? ` · otomatis tiap ${SYNC_EVERY_MS / 1000} detik` : " · refresh otomatis mati"}${syncClock() ? ` · terakhir ${syncClock()}` : ""}`;
 };
 
 const sheetBlock = () => `<section><h3 class="text-sm font-semibold">Dari Google Sheet (otomatis)</h3>
-  <p class="mt-0.5 text-xs text-muted">Tempel link Sheet (tab REKAP). Rekap ditarik otomatis tiap 1 menit, dan langsung dibandingkan setelah laporan voucher diimpor.</p>
+  <p class="mt-0.5 text-xs text-muted">Tempel link Sheet (tab REKAP). Rekap ditarik otomatis tiap ${SYNC_EVERY_MS / 1000} detik, dan langsung dibandingkan setelah laporan voucher diimpor.</p>
   <div class="mt-3 flex flex-col gap-2 sm:flex-row"><input id="sheet-url" class="inp min-w-0 flex-1" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(S.sync.url)}" aria-label="Link Google Sheet">
     <button class="btn btn-primary" data-act="sync-save">Simpan &amp; tarik</button>${S.sync.url ? `<button class="btn" data-act="sync-clear">Putuskan</button>` : ""}</div>
-  ${S.sync.url ? `<label class="mt-3 flex items-center gap-2 text-[13px]"><input type="checkbox" class="size-4 accent-[var(--brand)]" data-chg="sync-auto"${S.sync.on ? " checked" : ""}>Refresh otomatis tiap 1 menit</label>` : ""}
+  ${S.sync.url ? `<label class="mt-3 flex items-center gap-2 text-[13px]"><input type="checkbox" class="size-4 accent-[var(--brand)]" data-chg="sync-auto"${S.sync.on ? " checked" : ""}>Refresh otomatis tiap ${SYNC_EVERY_MS / 1000} detik</label>` : ""}
   ${syncStatus() ? `<p class="mt-2 flex items-center gap-2 text-xs text-muted" role="status">${syncStatus()}</p>` : ""}
   <details class="mt-3 text-xs text-muted"><summary class="tap flex cursor-pointer items-center">Cara membagikan Sheet</summary><ul class="mt-2 list-disc space-y-1 pl-5"><li>Google Sheet → Bagikan → Akses umum → <b>Siapa saja yang memiliki link: Pelihat</b>. Atau File → Bagikan → Publikasikan ke web.</li><li>Kolom: Nama Foto, Total Count, Tanggal Foto (judul di baris pertama).</li><li>Siapa pun yang memegang link bisa membaca rekap, jadi jangan taruh data sensitif di tab itu.</li></ul></details></section>`;
 
@@ -155,7 +155,7 @@ export function dataView(): string {
 export function activityLogView(): string {
   const sy = S.sync;
   const hm = (iso: string) => (iso ? new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "–");
-  const stale = sy.verified ? Date.now() - Date.parse(sy.verified) > 3 * 60_000 : false;
+  const stale = sy.verified ? Date.now() - Date.parse(sy.verified) > 60_000 : false;
   const state = !sy.url ? ["Belum terhubung", "bg-st-wl-bg text-st-wl"]
     : sy.status === "err" ? ["Gagal tarik data", "bg-st-no-bg text-st-no"]
     : !sy.verified ? ["Menunggu data", "bg-st-wl-bg text-st-wl"]

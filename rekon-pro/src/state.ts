@@ -106,7 +106,7 @@ export function initState(engine: Engine) {
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
-    sync: { url: "", on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
+    sync: { url: jget<Partial<SyncState> | null>(K.sync, null)?.url ?? DEFAULT_SHEET_URL, on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
     log: jget<ActEntry[]>(K.log, []).slice(-LOG_MAX),
   };
   logAct("SYSTEM", "Sistem dimulai");
@@ -229,7 +229,9 @@ export function setQad(key: string, value: string) {
 
 // ------------------------------------------------------------ sumber Google Sheet
 
-export const SYNC_EVERY_MS = 60_000;
+export const SYNC_EVERY_MS = 15_000;
+/** Sheet rekap SIPRAK bawaan: semua perangkat (termasuk Team Shift) langsung terhubung tanpa menu Data. */
+export const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1HUO0bYa-ClVROP8aAsl58tnRvL9mHCGENUQD4sV3yD4/edit";
 const saveSync = () => jset(K.sync, { url: S.sync.url, on: S.sync.on });
 
 export function setSync(patch: Partial<Pick<SyncState, "url" | "on">>) {

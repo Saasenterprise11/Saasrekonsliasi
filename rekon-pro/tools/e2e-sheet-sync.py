@@ -20,7 +20,7 @@ with sync_playwright() as p:
     pg.fill("#sheet-url", f"https://docs.google.com/spreadsheets/d/{ID}/edit#gid=0")
     pg.click("[data-act=sync-save]"); pg.wait_for_selector("text=Terhubung")
     check("tarik pertama lewat Simpan & tarik", state["hits"] == 1)
-    check("status terhubung tampil", pg.locator("text=otomatis tiap 1 menit").count() > 0)
+    check("status terhubung tampil", pg.locator("text=otomatis tiap 15 detik").count() > 0)
     pg.goto("http://localhost:5199/#/"); pg.wait_for_selector("[data-act=compare]")
     check("tombol Compare tampil di beranda", pg.locator("[data-act=compare]").count() == 1)
     before = state["hits"]; pg.click("[data-act=compare]"); pg.wait_for_timeout(300)
