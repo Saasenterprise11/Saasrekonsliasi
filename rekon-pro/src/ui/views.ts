@@ -164,13 +164,13 @@ export function activityLogView(): string {
   const color: Record<string, string> = { SYSTEM: "text-st-ok", DATA: "text-brand", SOURCE: "text-ink-2", CHECK: "text-ink-2", VERIFY: "text-st-wl", SYNC: "text-st-ok", ERROR: "text-st-no" };
   const lines = [...S.log].reverse().slice(0, 12).map((e) => `<li class="flex gap-2 py-0.5"><span class="tnum shrink-0 text-muted">${hm(e.t)}</span><span class="${color[e.k]} min-w-0"><b>[${e.k}]</b> ${esc(e.m)}${e.n && e.n > 1 ? ` <span class="text-muted">×${e.n}</span>` : ""}</span></li>`).join("");
   return `<section class="card mb-4 p-4" aria-label="Log aktivitas sistem">
-    <div class="flex items-center justify-between gap-3"><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Log aktivitas · rekap masuk?</h2><span class="badge ${state[1]}" role="status">${state[0]}</span></div>
+    <div class="flex items-center justify-between gap-3"><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Log aktivitas · rekap masuk?</h2><span class="tnum text-lg font-semibold" data-clock aria-hidden="true"></span><span class="badge ${state[1]}" role="status">${state[0]}</span></div>
     <div class="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line text-[13px]">
       <div class="bg-surface p-2.5"><div class="text-xs text-muted">Total record</div><div class="num text-lg font-semibold">${sy.verified ? fmt(sy.rows) : "–"}</div></div>
       <div class="bg-surface p-2.5"><div class="text-xs text-muted">Record baru</div><div class="num text-lg font-semibold ${sy.fresh ? "text-st-ok" : ""}">${sy.verified ? fmt(sy.fresh) : "–"}</div></div></div>
     ${sy.recent.length ? `<div class="mt-3 overflow-x-auto"><table class="w-full text-left text-[13px]"><caption class="pb-1 text-left text-xs text-muted">Rekap yang tertangkap${sy.fresh ? "" : " (terakhir di Sheet)"}</caption><thead class="text-xs text-muted"><tr><th class="py-1 pr-2 font-medium">No (7 angka)</th><th class="py-1 pr-2 text-right font-medium">Qty</th><th class="py-1 font-medium">Waktu foto</th></tr></thead><tbody>${sy.recent.map((c) => `<tr class="border-t border-line"><td class="num py-1 pr-2 font-medium">${esc(c.no)}</td><td class="num py-1 pr-2 text-right ${c.qty == null ? "text-st-no" : ""}">${c.qty == null ? "OCR gagal" : fmt(c.qty)}</td><td class="tnum py-1 text-muted">${esc(c.t || "–")}</td></tr>`).join("")}</tbody></table></div>` : ""}
     <ul class="mt-3 max-h-56 list-none overflow-y-auto rounded-md bg-surface-2 px-3 py-2 font-mono text-[12px] leading-5" aria-live="polite">${lines || `<li class="text-muted">Belum ada aktivitas</li>`}</ul>
-    <div class="mt-2 flex flex-wrap justify-between gap-x-3 text-xs text-muted"><span>Foto terakhir: ${esc(sy.lastPhoto || "–")}</span><span>Sinkron terakhir: ${sy.verified ? hm(sy.verified) : "Belum terverifikasi"}</span></div>
+    <div class="mt-2 flex flex-wrap justify-between gap-x-3 text-xs text-muted"><span>Foto terakhir: ${esc(sy.lastPhoto || "–")}</span><span>Sinkron terakhir: ${sy.verified ? `${hm(sy.verified)} · <span data-ago="${sy.verified}"></span>` : "Belum terverifikasi"}</span></div>
   </section>`;
 }
 

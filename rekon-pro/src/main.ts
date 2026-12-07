@@ -239,6 +239,16 @@ async function boot() {
   let cur = sk();
   const roll = () => { if (sk() !== cur) { cur = sk(); if (S.me.role === "shift") { S.pg = 1; S.drawer = null; } notify(); } };
   setInterval(roll, 30_000);
+  // Jam & "x dtk lalu" bergerak tiap detik tanpa render ulang halaman
+  const live = () => {
+    const now = Date.now();
+    document.querySelectorAll<HTMLElement>("[data-clock]").forEach((el) => { el.textContent = new Date(now).toLocaleTimeString("id-ID", { hour12: false }); });
+    document.querySelectorAll<HTMLElement>("[data-ago]").forEach((el) => {
+      const sec = Math.max(0, Math.round((now - Date.parse(el.dataset.ago || "")) / 1000));
+      el.textContent = sec < 60 ? `${sec} dtk lalu` : `${Math.floor(sec / 60)} mnt lalu`;
+    });
+  };
+  setInterval(live, 1_000); live();
   // Refresh otomatis rekap foto tiap menit (hanya saat tab terlihat); susul bila tab baru aktif kembali.
   const tick = () => { if (!document.hidden && S.sync.url && S.sync.on) void syncNow({ auto: true, busyUi }); };
   setInterval(tick, SYNC_EVERY_MS);
