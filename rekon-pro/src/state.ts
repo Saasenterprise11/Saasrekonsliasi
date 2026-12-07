@@ -1,5 +1,5 @@
 /** Keadaan aplikasi, penyimpanan lokal, dan aksi data. */
-import { inferDateOrder, vtk } from "./engine/ts-engine";
+import { newestPhotos } from "./recent";
 import type { DupMode, Engine, Issue, Photo, Row, Voucher } from "./engine/types";
 import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
 import { demoData } from "./demo";
@@ -296,17 +296,16 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     // Record baru = nama foto yang belum ada pada tarikan sebelumnya (pemuatan pertama tidak dihitung "baru")
     const fresh = hadBefore ? ing.photos.filter((p) => !before.has(p.n)).length : 0;
     S.sync.fresh = fresh; S.sync.verified = S.sync.last;
-    S.sync.lastPhoto = [...ing.photos].reverse().find((p) => p.t)?.t ?? "";
-    // 6 data terbaru menurut WAKTU FOTO (urutan baris Sheet tidak selalu urut waktu)
-    const order = inferDateOrder(ing.photos.map((p) => p.t)).order;
+    // 6 data terbaru menurut WAKTU FOTO (urutan baris Sheet tidak urut waktu, format tanggal bisa bercampur)
     const cap = (p: { n: string; c: number | null; t: string }): Capture => ({ no: /^\d{7}/.exec(String(p.n).trim())?.[0] ?? String(p.n).trim().slice(0, 7), qty: p.c, t: p.t });
-    const newest = ing.photos.map((p, i) => ({ p, i, k: vtk(p.t, order) })).sort((a, b) => b.k - a.k || b.i - a.i).slice(0, 6);
-    S.sync.recent = newest.map((x) => cap(x.p));
+    const newest = newestPhotos(ing.photos, 6);
+    S.sync.lastPhoto = newest[0]?.t ?? "";
+    S.sync.recent = newest.map(cap);
     logAct("CHECK", "Rekap terbaru dibaca dari Google Sheet");
     // log: data terbaru paling atas (dicatat dari yang lama ke baru), tanpa mengulang data yang sudah tercatat
     for (const x of [...newest].reverse()) {
-      if (hadBefore && before.has(x.p.n)) continue;
-      const c = cap(x.p), m = `${c.no} · qty ${c.qty ?? "OCR gagal"}${c.t ? ` · ${c.t}` : ""}`;
+      if (hadBefore && before.has(x.n)) continue;
+      const c = cap(x), m = `${c.no} · qty ${c.qty ?? "OCR gagal"}${c.t ? ` · ${c.t}` : ""}`;
       if (!S.log.some((e) => e.k === "DATA" && e.m === m)) logAct("DATA", m);
     }
     logAct("VERIFY", `Data valid: ${ing.photos.length} foto terbaca`);
