@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 5.10.0 — 2026-12-07
+- **Palet putih-abu enterprise:** latar abu dingin (#f6f7f9), kartu putih, garis abu tipis, teks slate (#101828), aksen grafit untuk tombol utama dan tab aktif. Teal dan krem hangat dihapus. Warna keras hanya untuk status (hijau/merah/biru/oranye/ungu, gaya Untitled UI).
+- Bayangan setipis garis pada kartu dan tombol; tautan bergaris bawah halus. Mode gelap slate-navy ikut disesuaikan.
+
 ## 5.9.1 — 2026-12-07
 - **Menu Data:** satu kartu dua langkah (1 · Laporan voucher, 2 · Rekap foto). Google Sheet jadi jalur utama rekap foto; unggah file dan tempel dilipat sebagai "Cara lain". Tidak ada lagi blok Sheet ganda.
 - **Detail voucher:** urutan baru angka kunci (WMS, Count, Selisih) → tindakan → catatan; data lain dilipat di "Rincian voucher". Tindakan terlihat tanpa scroll.

@@ -29,36 +29,36 @@
   --color-st-or: var(--st-or);       --color-st-or-bg: var(--st-or-bg);
 }
 
-/* Lembar kerja gudang: kertas hangat, tinta gelap, satu aksen teal. Warna keras hanya untuk yang bermasalah. */
+/* Putih-abu enterprise: latar abu dingin, kartu putih, teks slate, aksen grafit. Warna keras hanya untuk status. */
 :root {
   color-scheme: light;
-  --bg: #f6f5f1; --surface: #ffffff; --surface-2: #faf9f6; --hover: #f1efe9; --active: #e8e5dc;
-  --line: #e6e3da; --line-strong: #cfcbbf;
-  --ink: #1c1b18; --ink-2: #3a3833; --muted: #6b675d; --faint: #8c887c;
-  --brand: #0f6b66; --brand-600: #0a4f4b; --brand-50: #e1efed; --on-brand: #ffffff;
-  --nav: #faf9f6;
-  --st-ok: #1f7a4d;  --st-ok-bg: #e3f1e9;
-  --st-no: #c4361f;  --st-no-bg: #fbe6e1;
-  --st-cl: #2458a6;  --st-cl-bg: #e6edf8;
-  --st-wl: #9a5700;  --st-wl-bg: #fbefd5;
-  --st-ocr: #6b675d; --st-ocr-bg: #eceae3;
-  --st-or: #7a3fb0;  --st-or-bg: #f0e6f8;
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f9fafb; --hover: #f2f4f7; --active: #eaecf0;
+  --line: #e4e7ec; --line-strong: #d0d5dd;
+  --ink: #101828; --ink-2: #344054; --muted: #667085; --faint: #98a2b3;
+  --brand: #101828; --brand-600: #1d2939; --brand-50: #eef0f4; --on-brand: #ffffff;
+  --nav: #f9fafb;
+  --st-ok: #067647;  --st-ok-bg: #ecfdf3;
+  --st-no: #b42318;  --st-no-bg: #fef3f2;
+  --st-cl: #175cd3;  --st-cl-bg: #eff8ff;
+  --st-wl: #b54708;  --st-wl-bg: #fffaeb;
+  --st-ocr: #475467; --st-ocr-bg: #f2f4f7;
+  --st-or: #6941c6;  --st-or-bg: #f9f5ff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #151513; --surface: #1e1e1b; --surface-2: #232320; --hover: #2b2b27; --active: #34342f;
-    --line: #34342f; --line-strong: #4c4b44;
-    --ink: #ecebe5; --ink-2: #c4c2b8; --muted: #9c9a8f; --faint: #7d7b70;
-    --brand: #5fc2b9; --brand-600: #8fd6cf; --brand-50: #17302e; --on-brand: #0d2523;
-    --nav: #1e1e1b;
-    --st-ok: #7ccb9c;  --st-ok-bg: #1a3626;
-    --st-no: #f08a76;  --st-no-bg: #442019;
-    --st-cl: #8fb4ee;  --st-cl-bg: #1c2d49;
-    --st-wl: #f0c36a;  --st-wl-bg: #3b2f14;
-    --st-ocr: #9c9a8f; --st-ocr-bg: #2b2b27;
-    --st-or: #cfa8ef;  --st-or-bg: #33224a;
+    --bg: #0c111d; --surface: #131825; --surface-2: #161b29; --hover: #1c2230; --active: #232a3a;
+    --line: #232a3a; --line-strong: #344054;
+    --ink: #f5f6f8; --ink-2: #cfd3da; --muted: #98a2b3; --faint: #667085;
+    --brand: #f5f6f8; --brand-600: #ffffff; --brand-50: #1d2433; --on-brand: #0c111d;
+    --nav: #131825;
+    --st-ok: #75e0a7;  --st-ok-bg: #053321;
+    --st-no: #fda29b;  --st-no-bg: #4a1410;
+    --st-cl: #84caff;  --st-cl-bg: #102a56;
+    --st-wl: #fec84b;  --st-wl-bg: #4e1d09;
+    --st-ocr: #98a2b3; --st-ocr-bg: #1c2230;
+    --st-or: #d6bbfb;  --st-or-bg: #2c1c5f;
   }
 }
 
@@ -144,3 +144,9 @@ tr.sbar > td:first-child { padding-left: 0.875rem; }
 tr[data-act] { transition: background-color 0.12s ease; }
 tr[data-act]:focus-visible { outline-offset: -2px; background: var(--hover); }
 ::selection { background: var(--brand-50); }
+
+/* Kedalaman halus ala enterprise: bayangan setipis garis */
+.card { box-shadow: 0 1px 2px rgb(16 24 40 / 0.04); }
+.btn:not(.btn-primary) { box-shadow: 0 1px 2px rgb(16 24 40 / 0.05); }
+@media (prefers-color-scheme: dark) { .card, .btn:not(.btn-primary) { box-shadow: none; } }
+a.text-brand, a[class*="text-brand"] { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
