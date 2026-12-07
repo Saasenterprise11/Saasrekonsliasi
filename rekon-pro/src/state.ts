@@ -1,4 +1,5 @@
 /** Keadaan aplikasi, penyimpanan lokal, dan aksi data. */
+import { inferDateOrder, vtk } from "./engine/ts-engine";
 import type { DupMode, Engine, Issue, Photo, Row, Voucher } from "./engine/types";
 import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
 import { demoData } from "./demo";
@@ -15,7 +16,7 @@ export interface SyncState {
   fresh: number;        // foto baru yang masuk pada tarikan terakhir
   lastPhoto: string;    // waktu foto terakhir di rekap (apa adanya dari Sheet)
   verified: string;     // ISO waktu terakhir isi rekap terverifikasi (terbaca valid)
-  recent: Capture[];    // rekap yang baru tertangkap (maks. 8, terbaru di atas)
+  recent: Capture[];    // 6 rekap terbaru di Sheet menurut waktu foto (terbaru di atas)
 }
 
 /** Satu baris rekap yang tertangkap: 7 angka depan nama foto, qty, waktu foto. */
@@ -292,15 +293,22 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
       return "error";
     }
     S.sync.status = "ok"; S.sync.err = ""; S.sync.last = new Date().toISOString(); S.sync.rows = ing.photos.length;
-    const fresh = hadBefore ? ing.photos.filter((p) => !before.has(p.n)).length : ing.photos.length;
+    // Record baru = nama foto yang belum ada pada tarikan sebelumnya (pemuatan pertama tidak dihitung "baru")
+    const fresh = hadBefore ? ing.photos.filter((p) => !before.has(p.n)).length : 0;
     S.sync.fresh = fresh; S.sync.verified = S.sync.last;
     S.sync.lastPhoto = [...ing.photos].reverse().find((p) => p.t)?.t ?? "";
+    // 6 data terbaru menurut WAKTU FOTO (urutan baris Sheet tidak selalu urut waktu)
+    const order = inferDateOrder(ing.photos.map((p) => p.t)).order;
     const cap = (p: { n: string; c: number | null; t: string }): Capture => ({ no: /^\d{7}/.exec(String(p.n).trim())?.[0] ?? String(p.n).trim().slice(0, 7), qty: p.c, t: p.t });
-    const added = (hadBefore ? ing.photos.filter((p) => !before.has(p.n)) : ing.photos).slice(-8).reverse().map(cap);
-    if (added.length) S.sync.recent = added;
-    else if (!S.sync.recent.length) S.sync.recent = ing.photos.slice(-8).reverse().map(cap);
+    const newest = ing.photos.map((p, i) => ({ p, i, k: vtk(p.t, order) })).sort((a, b) => b.k - a.k || b.i - a.i).slice(0, 6);
+    S.sync.recent = newest.map((x) => cap(x.p));
     logAct("CHECK", "Rekap terbaru dibaca dari Google Sheet");
-    if (hadBefore) for (const c of [...added].reverse().slice(-5)) logAct("DATA", `${c.no} · qty ${c.qty ?? "OCR gagal"}${c.t ? ` · ${c.t}` : ""}`);
+    // log: data terbaru paling atas (dicatat dari yang lama ke baru), tanpa mengulang data yang sudah tercatat
+    for (const x of [...newest].reverse()) {
+      if (hadBefore && before.has(x.p.n)) continue;
+      const c = cap(x.p), m = `${c.no} · qty ${c.qty ?? "OCR gagal"}${c.t ? ` · ${c.t}` : ""}`;
+      if (!S.log.some((e) => e.k === "DATA" && e.m === m)) logAct("DATA", m);
+    }
     logAct("VERIFY", `Data valid: ${ing.photos.length} foto terbaca`);
     const same = !S.demo && JSON.stringify(ing.photos) === JSON.stringify(S.f);
     if (same) { logAct("SYNC", "Tidak ada data baru masuk"); return "same"; }
