@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 5.9.1 — 2026-12-07
+- **Menu Data:** satu kartu dua langkah (1 · Laporan voucher, 2 · Rekap foto). Google Sheet jadi jalur utama rekap foto; unggah file dan tempel dilipat sebagai "Cara lain". Tidak ada lagi blok Sheet ganda.
+- **Detail voucher:** urutan baru angka kunci (WMS, Count, Selisih) → tindakan → catatan; data lain dilipat di "Rincian voucher". Tindakan terlihat tanpa scroll.
+- **Rekap QAD:** angka dan kolom isian QAD sejajar vertikal.
+
 ## 5.9.0 — 2026-12-07
 Redesain "lembar kerja gudang" (audit ala unslop → arah → perbaikan bertahap).
 - **Warna & tipe:** latar kertas hangat, tinta gelap, satu aksen teal (pengganti biru Google); status memakai palet yang selaras. Angka memakai mono tabular; judul kolom tabel kapital kecil. Mode gelap ikut disesuaikan.

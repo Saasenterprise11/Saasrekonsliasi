@@ -102,12 +102,12 @@ const syncStatus = () => {
   return `Terhubung${sy.on ? " · otomatis tiap 1 menit" : " · refresh otomatis mati"}${syncClock() ? ` · terakhir ${syncClock()}` : ""}`;
 };
 
-const sheetCard = () => `<section class="card mb-4 p-4"><h2 class="text-sm font-semibold">Rekap foto dari Google Sheet</h2>
+const sheetBlock = () => `<section><h3 class="text-sm font-semibold">Dari Google Sheet (otomatis)</h3>
   <p class="mt-0.5 text-xs text-muted">Tempel link Sheet (tab REKAP). Rekap ditarik otomatis tiap 1 menit, dan langsung dibandingkan setelah laporan voucher diimpor.</p>
   <div class="mt-3 flex flex-col gap-2 sm:flex-row"><input id="sheet-url" class="inp min-w-0 flex-1" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(S.sync.url)}" aria-label="Link Google Sheet">
     <button class="btn btn-primary" data-act="sync-save">Simpan &amp; tarik</button>${S.sync.url ? `<button class="btn" data-act="sync-clear">Putuskan</button>` : ""}</div>
   ${S.sync.url ? `<label class="mt-3 flex items-center gap-2 text-[13px]"><input type="checkbox" class="size-4 accent-[var(--brand)]" data-chg="sync-auto"${S.sync.on ? " checked" : ""}>Refresh otomatis tiap 1 menit</label>` : ""}
-  <p class="mt-2 flex min-h-4 items-center gap-2 text-xs text-muted" role="status">${syncStatus()}</p>
+  ${syncStatus() ? `<p class="mt-2 flex items-center gap-2 text-xs text-muted" role="status">${syncStatus()}</p>` : ""}
   <details class="mt-3 text-xs text-muted"><summary class="cursor-pointer">Cara membagikan Sheet</summary><ul class="mt-2 list-disc space-y-1 pl-5"><li>Google Sheet → Bagikan → Akses umum → <b>Siapa saja yang memiliki link: Pelihat</b>. Atau File → Bagikan → Publikasikan ke web.</li><li>Kolom: Nama Foto, Total Count, Tanggal Foto (judul di baris pertama).</li><li>Siapa pun yang memegang link bisa membaca rekap, jadi jangan taruh data sensitif di tab itu.</li></ul></details></section>`;
 
 export function dataView(): string {
@@ -127,18 +127,18 @@ export function dataView(): string {
   const ready = S.v.length && S.f.length;
   return `${pageHead("Data voucher &amp; foto", "Muat laporan voucher dari WMS dan rekap foto hasil counting.",
     `<button class="btn" data-act="demo">Muat data contoh</button>${S.v.length || S.f.length ? `<button class="btn btn-danger" data-act="reset">Reset data</button>` : ""}`)}
-  ${isLead(S.me) ? sheetCard() : ""}
   <div class="card p-4">
-    <div class="grid gap-3 sm:grid-cols-2">
-      ${dz("fv", 1, S.v.length > 0, "Laporan Voucher", `${fmt(S.v.length)} voucher dimuat`, "Pilih file .xlsx dari WMS")}
-      ${dz("ff", 2, S.f.length > 0, "Rekap Foto", `${fmt(S.f.length)} baris foto dimuat`, "Pilih .xlsx / .csv (Nama Foto, Total Count)")}
-    </div>
-    <input id="fv" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-v"><input id="ff" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-f">
-    ${S.busy ? `<p class="mt-3 flex items-center gap-2 text-sm text-muted" role="status"><span class="spin"></span>Membaca file…</p>` : ""}
-    <details class="mt-4 rounded-lg border border-line p-3"><summary class="cursor-pointer text-sm font-medium">Atau tempel dari Google Sheet</summary>
-      <p class="mt-2 text-xs text-muted">Salin kolom A:C sheet REKAP (Nama Foto, Total Count, Tanggal Foto).</p>
+    <h2 class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Langkah 1 · Laporan voucher</h2>
+    ${dz("fv", 1, S.v.length > 0, "Laporan Voucher", `${fmt(S.v.length)} voucher dimuat`, "Pilih file .xlsx dari WMS")}
+    <div class="mt-5"><h2 class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Langkah 2 · Rekap foto</h2></div>
+    ${isLead(S.me) ? sheetBlock() : ""}
+    <details class="mt-3 rounded-lg border border-line p-3"${isLead(S.me) ? "" : " open"}><summary class="cursor-pointer text-sm font-medium">${isLead(S.me) ? "Cara lain: unggah file atau tempel" : "Unggah file atau tempel"}</summary>
+      <div class="mt-3">${dz("ff", 2, S.f.length > 0, "Rekap Foto", `${fmt(S.f.length)} baris foto dimuat`, "Pilih .xlsx / .csv (Nama Foto, Total Count)")}</div>
+      <p class="mt-3 text-xs text-muted">Atau salin kolom A:C sheet REKAP (Nama Foto, Total Count, Tanggal Foto) lalu tempel di sini.</p>
       <textarea id="paste" rows="4" class="inp my-2 block h-auto w-full py-2 font-mono text-xs" placeholder="Tempel di sini"></textarea>
       <button class="btn btn-primary" data-act="paste">Proses tempelan</button></details>
+    <input id="fv" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-v"><input id="ff" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-f">
+    ${S.busy ? `<p class="mt-3 flex items-center gap-2 text-sm text-muted" role="status"><span class="spin"></span>Membaca file…</p>` : ""}
     <div class="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted">Foto ganda (mis. 4033996 dan 4033996(1)) dihitung 1, pakai count
       <select class="inp h-8" data-chg="mode" aria-label="Aturan foto ganda"><option value="last"${S.md === "last" ? " selected" : ""}>terakhir difoto</option><option value="max"${S.md === "max" ? " selected" : ""}>terbesar</option></select></div>
     ${list.length ? `<div class="mt-4 grid gap-2">${issues(list)}</div>` : ""}
@@ -262,7 +262,7 @@ function qadView(): string {
     ? `<input class="inp num text-right ${cls}" inputmode="numeric" data-qad="${esc(o.key)}" value="${esc(o.qad)}" placeholder="isi QAD" aria-label="Qty QAD ${esc(o.key)}">`
     : `<span class="num">${o.qad ? fmt(+o.qad) : "–"}</span>`;
   return `<section class="card overflow-hidden"><div class="border-b border-line px-4 py-2.5"><h3 class="text-sm font-semibold">Rekap per tanggal &amp; shift</h3><p class="text-xs text-muted">Status OK bila Qty WMS, Counthings, dan QAD sama.${isLead(me) ? "" : " Qty QAD diisi oleh Supervisor atau Admin."}</p></div>
-    <div class="hidden overflow-x-auto md:block"><table class="w-full"><thead><tr><th>Tanggal</th><th>Shift</th><th class="text-right">Qty WMS</th><th class="text-right">Qty Counthings</th><th class="text-right">Qty QAD</th><th class="text-right">Abnormal</th><th>Status</th></tr></thead><tbody>
+    <div class="hidden overflow-x-auto md:block"><table class="w-full [&_td]:align-middle"><thead><tr><th>Tanggal</th><th>Shift</th><th class="text-right">Qty WMS</th><th class="text-right">Qty Counthings</th><th class="text-right">Qty QAD</th><th class="text-right">Abnormal</th><th>Status</th></tr></thead><tbody>
     ${qr.map((o) => `<tr><td class="whitespace-nowrap font-medium">${fD(o.tgl)}</td><td>${esc(o.sh)}</td><td class="num text-right">${fmt(o.wms)}</td><td class="num text-right">${fmt(o.cnt)}</td>
       <td class="text-right">${qadInput(o, "w-28")}</td>
       <td class="num text-right ${o.abnormal ? "text-st-no" : ""}">${o.abnormal ? fmt(o.abnormal) : "–"}</td><td><span class="badge ${QB[o.status]}">${o.status}</span></td></tr>`).join("") || `<tr><td colspan="7" class="text-muted">Belum ada data.</td></tr>`}
@@ -311,15 +311,14 @@ export function drawerView(): string {
   <div class="flex-1 overflow-y-auto p-4">
     ${i >= 0 ? `<div class="mb-3 flex items-center justify-between text-sm"><button class="btn btn-sm" data-act="nav" data-d="-1"${i === 0 ? " disabled" : ""}>‹ Sebelumnya</button><span class="num text-muted">${i + 1} dari ${fmt(list.length)}</span><button class="btn btn-sm" data-act="nav" data-d="1"${i === list.length - 1 ? " disabled" : ""}>Berikutnya ›</button></div>` : ""}
     <div class="mb-3 flex gap-2">${badge(r.st)}${n.done ? `<span class="badge bg-st-ok-bg text-st-ok">Sudah dicek</span>` : ""}</div>
-    <div class="grid grid-cols-2 gap-2">${kv("Qty WMS", r.qty == null ? "–" : fmt(r.qty))}${kv("Count foto", r.cnt == null ? "–" : fmt(r.cnt))}${kv("Selisih", `<span class="${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</span>`)}${kv("Jumlah foto", String(r.n))}
-      ${kv("Tanggal", r.tgl ? fD(r.tgl) : "–")}${kv("Grup · Shift", r.gr ? `${esc(r.gr)} · ${esc(r.sh)}` : "–")}${kv("PIC timbang", esc(r.pic || "–"))}${kv("Mesin", esc(r.mc || "–"))}${kv("No lori", esc(r.lo || "–"))}${kv("Waktu foto", esc(r.ft || "–"))}</div>
-    ${kv("Nama foto", esc(r.fn || "–")).replace("rounded-lg", "mt-2 rounded-lg")}
+    <div class="grid grid-cols-3 gap-2">${kv("Qty WMS", r.qty == null ? "–" : fmt(r.qty))}${kv("Count foto", r.cnt == null ? "–" : fmt(r.cnt))}${kv("Selisih", `<span class="${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</span>`)}</div>
     ${r.dup ? `<p class="mt-3 text-sm text-muted">Foto ganda ×${r.n} (count: ${esc(r.dup)}), dihitung 1.</p>` : ""}
-    <div class="mt-4 flex gap-3 rounded-lg border p-3 text-sm ${tone}">${icon(r.st === "ok" ? "check" : "info", "mt-0.5")}<div class="text-ink"><b>${esc(STATUS_HELP[r.st][0])}</b><div class="mt-1 text-ink-2">${r.st === "ok" ? esc(STATUS_HELP[r.st][1]) : "<b>Tindakan:</b> " + esc(STATUS_HELP[r.st][1])}</div></div></div>
-    <label class="mt-4 block text-sm font-medium" for="note">Catatan / penjelasan selisih</label>
+    <div class="mt-3 flex gap-3 rounded-lg border p-3 text-sm ${tone}">${icon(r.st === "ok" ? "check" : "info", "mt-0.5")}<div class="text-ink"><b>${esc(STATUS_HELP[r.st][0])}</b><div class="mt-1 text-ink-2">${r.st === "ok" ? esc(STATUS_HELP[r.st][1]) : "<b>Tindakan:</b> " + esc(STATUS_HELP[r.st][1])}</div></div></div>
+    <label class="mt-5 block text-sm font-medium" for="note">Catatan / penjelasan selisih</label>
     <select class="inp mt-1 block w-full" data-chg="quicknote" aria-label="Isi cepat catatan"><option value="">Isi cepat catatan…</option>${QUICK.map((q) => `<option>${q}</option>`).join("")}</select>
     <textarea id="note" rows="3" class="inp mt-2 block h-auto w-full py-2" placeholder="Mis. foto diulang, voucher dikoreksi, dll.">${esc(n.note || "")}</textarea>
-    ${n.by ? `<p class="mt-1 text-xs text-muted">Terakhir oleh ${esc(n.by)} · ${fDT(n.at || "")}</p>` : ""}</div>
+    ${n.by ? `<p class="mt-1 text-xs text-muted">Terakhir oleh ${esc(n.by)} · ${fDT(n.at || "")}</p>` : ""}
+    <details class="mt-5 rounded-lg border border-line"><summary class="tap cursor-pointer px-3 py-2.5 text-sm font-medium">Rincian voucher</summary><dl class="divide-y divide-line border-t border-line text-[13px]">${([["Jumlah foto", String(r.n)], ["Tanggal", r.tgl ? fD(r.tgl) : "–"], ["Grup · Shift", r.gr ? `${esc(r.gr)} · ${esc(r.sh)}` : "–"], ["PIC timbang", esc(r.pic || "–")], ["Mesin", esc(r.mc || "–")], ["No lori", esc(r.lo || "–")], ["Waktu foto", esc(r.ft || "–")], ["Nama foto", esc(r.fn || "–")]] as const).map(([l, v]) => `<div class="flex justify-between gap-4 px-3 py-2"><dt class="shrink-0 text-muted">${l}</dt><dd class="num break-all text-right">${v}</dd></div>`).join("")}</dl></details></div>
   <div class="safe-b grid gap-2 border-t border-line px-4 pt-4"><button class="btn btn-primary h-10" data-act="save-next">Simpan &amp; berikutnya</button><div class="grid grid-cols-2 gap-2"><button class="btn h-10" data-act="save">Simpan</button>${isLead(S.me) && r.st !== "ok" ? `<button class="btn h-10" data-act="done">${isDone(r, S.notes) ? "Buka kembali" : "Sudah dicek ›"}</button>` : ""}</div></div>`;
 }
 
