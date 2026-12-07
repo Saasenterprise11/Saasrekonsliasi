@@ -50,3 +50,25 @@ describe("sheetExportUrl", () => {
     expect(sheetExportUrl({ kind: "pub", id: "X" }, 1)).toBeNull();
   });
 });
+
+describe("urutan jalur penarikan", () => {
+  it("link dengan gid memakai ekspor CSV mentah lebih dulu (gviz memaksa satu tipe per kolom)", async () => {
+    const { parseSheetUrl, sheetExportUrl, sheetCsvUrl } = await import("./sheetSync");
+    const ref = parseSheetUrl("https://docs.google.com/spreadsheets/d/1HUO0bYa-ClVROP8aAsl58tnRvL9mHCGENUQD4sV3yD4/edit#gid=830982428")!;
+    expect(ref.gid).toBe("830982428");
+    expect(sheetExportUrl(ref)).toContain("export?format=csv&gid=830982428");
+    expect(sheetCsvUrl(ref)).toContain("gviz");
+  });
+});
+
+describe("migrateSheetUrl", () => {
+  it("menambah gid pada link bawaan lama, tidak menyentuh link lain", async () => {
+    const { migrateSheetUrl, DEFAULT_SHEET_URL } = await import("./state");
+    const old = "https://docs.google.com/spreadsheets/d/1HUO0bYa-ClVROP8aAsl58tnRvL9mHCGENUQD4sV3yD4/edit";
+    expect(migrateSheetUrl(old)).toBe(DEFAULT_SHEET_URL);
+    expect(migrateSheetUrl(undefined)).toBe(DEFAULT_SHEET_URL);
+    expect(migrateSheetUrl("")).toBe("");
+    const other = "https://docs.google.com/spreadsheets/d/AAAAAAAAAAAAAAAAAAAAAAAAAAAA/edit";
+    expect(migrateSheetUrl(other)).toBe(other);
+  });
+});

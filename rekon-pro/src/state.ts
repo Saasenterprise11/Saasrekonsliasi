@@ -109,7 +109,7 @@ export function initState(engine: Engine) {
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
-    sync: { url: jget<Partial<SyncState> | null>(K.sync, null)?.url ?? DEFAULT_SHEET_URL, on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
+    sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
     log: jget<ActEntry[]>(K.log, []).slice(-LOG_MAX),
   };
   logAct("SYSTEM", "Sistem dimulai");
@@ -234,7 +234,13 @@ export function setQad(key: string, value: string) {
 
 export const SYNC_EVERY_MS = 15_000;
 /** Sheet rekap SIPRAK bawaan: semua perangkat (termasuk Team Shift) langsung terhubung tanpa menu Data. */
-export const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1HUO0bYa-ClVROP8aAsl58tnRvL9mHCGENUQD4sV3yD4/edit";
+/** Link Sheet bawaan lama tersimpan tanpa gid: ganti ke versi ber-gid supaya memakai ekspor CSV mentah. Link lain tidak disentuh. */
+export function migrateSheetUrl(saved: string | undefined): string {
+  if (saved === undefined) return DEFAULT_SHEET_URL;
+  const r = parseSheetUrl(saved), d = parseSheetUrl(DEFAULT_SHEET_URL);
+  return r && d && r.kind === "d" && r.id === d.id && !r.gid ? DEFAULT_SHEET_URL : saved;
+}
+export const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1HUO0bYa-ClVROP8aAsl58tnRvL9mHCGENUQD4sV3yD4/edit#gid=830982428";
 const saveSync = () => jset(K.sync, { url: S.sync.url, on: S.sync.on });
 
 export function setSync(patch: Partial<Pick<SyncState, "url" | "on">>) {
@@ -247,7 +253,10 @@ class SyncError extends Error { constructor(public code: SyncFailure) { super(co
 
 /** Coba endpoint gviz dulu, lalu endpoint ekspor sebagai cadangan. */
 async function fetchSheetCsv(ref: NonNullable<ReturnType<typeof parseSheetUrl>>): Promise<string> {
-  const urls = [sheetCsvUrl(ref), sheetExportUrl(ref)].filter((u): u is string => !!u);
+  // Ekspor CSV mentah lebih dulu bila tab dikenal (gid): endpoint gviz memaksa satu kolom jadi satu tipe, sehingga
+  // kolom Nama Foto yang bercampur (angka saja + "4051602_2026-12-08-024545") kehilangan nama jenis minoritas.
+  const gviz = sheetCsvUrl(ref), exp = sheetExportUrl(ref);
+  const urls = (ref.gid && exp ? [exp, gviz] : [gviz, exp]).filter((u): u is string => !!u);
   let last: unknown = new SyncError("SHARE");
   for (const u of urls) {
     try {
@@ -308,7 +317,10 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
       const c = cap(x), m = `${c.no} · qty ${c.qty ?? "OCR gagal"}${c.t ? ` · ${c.t}` : ""}`;
       if (!S.log.some((e) => e.k === "DATA" && e.m === m)) logAct("DATA", m);
     }
-    logAct("VERIFY", `Data valid: ${ing.photos.length} foto terbaca`);
+    const withTs = ing.photos.filter((p) => /_\d{4}-\d{2}-\d{2}-\d{6}/.test(p.n)).length;
+    logAct("VERIFY", `Data valid: ${ing.photos.length} foto terbaca (${withTs} bernama cap waktu, ${ing.photos.length - withTs} angka saja)`);
+    const blank = rowsIn.length - ing.photos.length;
+    if (blank > 0) logAct("VERIFY", `Peringatan: ${blank} baris tanpa Nama Foto terbaca dan dilewati`);
     const same = !S.demo && JSON.stringify(ing.photos) === JSON.stringify(S.f);
     if (same) { logAct("SYNC", "Tidak ada data baru masuk"); return "same"; }
     logAct("SYNC", hadBefore ? `${fresh} data baru masuk (total ${ing.photos.length})` : `Data awal dimuat: ${ing.photos.length} foto`);

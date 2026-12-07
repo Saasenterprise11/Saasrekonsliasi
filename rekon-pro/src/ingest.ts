@@ -77,6 +77,8 @@ export function ingestPhotoRows(js: Row0[], engine: Engine, sheetFallback = fals
   const raw: RawPhoto[] = js.map((r) => ({ n: r[a], c: r[b], t: c ? r[c] : "" }));
   const { photos, no_count } = engine.preparePhotos(raw);
   const res = photoIssues(photos, no_count);
+  const blankNames = raw.filter((r) => String(r.n ?? "").trim() === "" && String(r.c ?? "").trim() !== "").length;
+  if (res.ok && blankNames) res.issues.push({ lv: "warn", t: `${blankNames} baris punya Total Count tetapi Nama Foto kosong`, d: "Baris ini dilewati sehingga voucher terkait bisa tampil Tanpa Foto. Penyebab umum: kolom Nama Foto bercampur angka dan teks lalu dibaca kosong oleh Google.", fx: "Muat ulang lewat link Sheet yang memuat gid tab REKAP, atau impor file rekap." });
   if (res.ok && sheetFallback) res.issues.push({ lv: "info", t: "Sheet REKAP tidak ada, memakai sheet pertama", d: "Pastikan sheet pertama memang berisi rekap foto.", fx: "" });
   return res;
 }
