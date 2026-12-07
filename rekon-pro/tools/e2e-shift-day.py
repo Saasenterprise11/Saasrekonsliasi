@@ -11,7 +11,7 @@ with sync_playwright() as p:
     rows_today=pg.locator("[data-act=open]:visible").count()
     has_date_select=pg.locator("select[data-chg=dt]").count()
     pg.clock.fast_forward("24:00:00"); pg.wait_for_timeout(500)   # pindah ke 4 Des
-    banner2=pg.locator("[role=status]:has-text('Shift hari ini')").inner_text().replace("\n"," | ")
+    banner2=pg.locator("[role=status]:has-text('Shift hari ini ·')").inner_text().replace("\n"," | ")
     rows_next=pg.locator("[data-act=open]:visible").count()
     pg.click("[data-act=mopen]"); pg.select_option("#role-m",value="spv"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     rows_spv=pg.locator("[data-act=open]:visible").count()

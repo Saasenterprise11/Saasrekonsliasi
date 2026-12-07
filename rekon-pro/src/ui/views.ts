@@ -2,7 +2,7 @@
 import type { Issue, Row, Status } from "../engine/types";
 import {
   GROUPS, ROLE_LABEL, STATUS_HELP, STATUS_KEYS, STATUS_LABEL, type Role,
-  canImport, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, todayISO,
+  canImport, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, currentShift, qadLocked, shiftDay, shiftWindow,
 } from "../domain";
 import { S, SYNC_EVERY_MS } from "../state";
 import { dcls, esc, fD, fDT, fmt, icon, pctS, sgn, shortItem, type IconName } from "./format";
@@ -181,11 +181,11 @@ export function homeView(): string {
   const menu = ready && me.role === "shift" ? `<button class="btn" data-act="lori">Lori tanpa foto</button>` : ready ? `<details class="menu sm:relative"><summary class="btn list-none [&::-webkit-details-marker]:hidden">Ekspor <span aria-hidden="true" class="text-faint">▾</span></summary>
     <div class="absolute right-0 top-full z-20 mt-1 w-52 max-w-full rounded-md border border-line bg-surface py-1 shadow-md sm:top-auto sm:max-w-none"><button class="${mi}" data-act="lori">Lori tanpa foto</button><button class="${mi}" data-act="copy">Salin hasil (Sheet/Excel)</button>${isLead(me) ? `<button class="${mi}" data-act="csv">Ekspor CSV</button>` : ""}</div></details>` : "";
   let h = pageHead(me.role === "shift" ? "Tugas hari ini" : me.role === "spv" ? "Antrian tindak lanjut" : "Rekonsiliasi voucher",
-    me.role === "shift" ? `Grup ${esc(me.group)} · ${fD(todayISO())}. Selesaikan voucher yang selisih atau belum ada foto.` : me.role === "spv" ? "Voucher yang belum beres, per grup dan shift. Tandai sudah dicek setelah ditindaklanjuti." : "Qty voucher WMS dibandingkan hasil counting foto. Kelola sumber data dan kesehatannya di sini.",
+    me.role === "shift" ? `Grup ${esc(me.group)} · ${fD(shiftDay())}. Selesaikan voucher yang selisih atau belum ada foto.` : me.role === "spv" ? "Voucher yang belum beres, per grup dan shift. Tandai sudah dicek setelah ditindaklanjuti." : "Qty voucher WMS dibandingkan hasil counting foto. Kelola sumber data dan kesehatannya di sini.",
     `${S.sync.url ? `<button class="btn btn-primary" data-act="compare"${S.sync.status === "loading" ? " disabled" : ""}>${icon("sync", S.sync.status === "loading" ? "animate-spin" : "")}Compare</button>` : ""}${canImport(me) ? `<a class="btn ${ready || S.sync.url ? "" : "btn-primary"}" href="#/data">Import data</a>` : ""}${menu}`);
-  if (me.role === "shift" && !S.rows.some((r) => r.gr === me.group && r.tgl === todayISO())) {
+  if (me.role === "shift" && !S.rows.some((r) => r.gr === me.group && r.tgl === shiftDay())) {
     const n = 0;
-    h += `<div class="mb-3 flex gap-3 rounded-md border border-line bg-surface-2 p-3 text-[13px]" role="status"><div class="min-w-0"><b>Shift hari ini · ${fD(todayISO())} · Grup ${esc(me.group)}</b><div class="text-muted">${n ? `${fmt(n)} voucher hari ini. Data hari sebelumnya tidak ditampilkan.` : "Belum ada voucher hari ini. Tampilan terisi setelah data hari ini diimpor; data hari sebelumnya tidak ditampilkan."}</div></div></div>`;
+    h += `<div class="mb-3 flex gap-3 rounded-md border border-line bg-surface-2 p-3 text-[13px]" role="status"><div class="min-w-0"><b>Shift hari ini · ${fD(shiftDay())} · Grup ${esc(me.group)}</b><div class="text-muted">${n ? `${fmt(n)} voucher hari ini. Data hari sebelumnya tidak ditampilkan.` : "Belum ada voucher hari ini. Tampilan terisi setelah data hari ini diimpor; data hari sebelumnya tidak ditampilkan."}</div></div></div>`;
   }
 
   if (me.role !== "admin") h += activityLogView();
@@ -211,7 +211,7 @@ export function homeView(): string {
     <details class="mb-4 rounded-lg border border-line bg-surface text-[13px] lg:hidden"><summary class="tap flex cursor-pointer items-center justify-between px-3.5 py-2.5 text-muted">Rincian foto &amp; qty<span aria-hidden="true">▾</span></summary><dl class="grid gap-2 border-t border-line px-3.5 py-3"><div class="flex justify-between gap-3"><dt class="text-muted">Voucher / Foto</dt><dd class="num font-semibold">${fmt(K.total)} / ${fmt(K.withPhoto)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Tanpa foto</dt><dd class="num ${K.total - K.withPhoto ? "text-st-no" : ""}">${fmt(K.total - K.withPhoto)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Qty WMS</dt><dd class="num font-semibold">${fmt(K.qty)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Count foto</dt><dd class="num font-semibold">${fmt(K.count)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Selisih</dt><dd class="num font-semibold ${dcls(K.selisih)}">${sgn(K.selisih)}</dd></div></dl></details>`;
 
   // filter umum (berlaku untuk semua tab)
-  const base = S.v.filter((v) => me.role !== "shift" || (v.gr === me.group && v.tgl === todayISO()));
+  const base = S.v.filter((v) => me.role !== "shift" || (v.gr === me.group && v.tgl === shiftDay()));
   const ds = [...new Set(base.map((v) => v.tgl))].sort();
   const shs = [...new Set(base.map((v) => v.sh))].sort();
   const chips: [string, string][] = [];
@@ -291,21 +291,40 @@ function summaryView(K: ReturnType<typeof kpis>): string {
 }
 
 function qadView(): string {
-  const { me, rows, filters: f } = S;
-  const qr = qadRecap(rows, me, f, S.qad);
+  const { me, rows } = S;
+  const cur = currentShift(), curKey = `${cur.tgl}|${cur.sh}`;
+  const all = qadRecap(rows, me, { ...S.filters, dt: "all" }, S.qad, true);
+  const now = all.find((o) => o.key === curKey);
+  const past = all.filter((o) => o.key < curKey).sort((x, y) => (x.key < y.key ? 1 : -1));
+  const missing = past.filter((o) => o.status === "Belum diisi");
   const QB: Record<string, string> = { "Belum diisi": "bg-st-ocr-bg text-st-ocr", OK: "bg-st-ok-bg text-st-ok", Selisih: "bg-st-no-bg text-st-no" };
-  const qadInput = (o: (typeof qr)[number], cls: string) => isLead(me)
-    ? `<input class="inp num text-right ${cls}" inputmode="numeric" data-qad="${esc(o.key)}" value="${esc(o.qad)}" placeholder="isi QAD" aria-label="Qty QAD ${esc(o.key)}">`
-    : `<span class="num">${o.qad ? fmt(+o.qad) : "–"}</span>`;
-  return `<section class="card overflow-hidden"><div class="border-b border-line px-4 py-2.5"><h3 class="text-sm font-semibold">Rekap per tanggal &amp; shift</h3><p class="text-xs text-muted">Status OK bila Qty WMS, Counthings, dan QAD sama.${isLead(me) ? "" : " Qty QAD diisi oleh Supervisor atau Admin."}</p></div>
-    <div class="hidden overflow-x-auto md:block"><table class="w-full [&_td]:align-middle"><thead><tr><th>Tanggal</th><th>Shift</th><th class="text-right">Qty WMS</th><th class="text-right">Qty Counthings</th><th class="text-right">Qty QAD</th><th class="text-right">Abnormal</th><th>Status</th></tr></thead><tbody>
-    ${qr.map((o) => `<tr><td class="whitespace-nowrap font-medium">${fD(o.tgl)}</td><td>${esc(o.sh)}</td><td class="num text-right">${fmt(o.wms)}</td><td class="num text-right">${fmt(o.cnt)}</td>
-      <td class="text-right">${qadInput(o, "w-28")}</td>
-      <td class="num text-right ${o.abnormal ? "text-st-no" : ""}">${o.abnormal ? fmt(o.abnormal) : "–"}</td><td><span class="badge ${QB[o.status]}">${o.status}</span></td></tr>`).join("") || `<tr><td colspan="7" class="text-muted">Belum ada data.</td></tr>`}
+  const field = (o: (typeof all)[number]) => qadLocked(o.key, o.qad !== "", me)
+    ? `<span class="flex items-center gap-2"><b class="num text-sm">${esc(o.qad)}</b><span class="badge bg-st-ocr-bg text-st-ocr" title="Shift lampau yang sudah terisi tidak bisa diubah">Terkunci</span></span>`
+    : `<span class="flex items-center gap-2"><input class="inp num w-28 text-right" inputmode="numeric" enterkeyhint="done" data-qad="${esc(o.key)}" data-saved="${esc(o.qad)}" value="${esc(o.qad)}" placeholder="isi QAD" aria-label="Qty QAD ${esc(o.key)}"><button class="btn btn-sm ${o.qad ? "" : "btn-primary"}" data-act="qadsave" data-key="${esc(o.key)}" disabled>${o.qad ? "Tersimpan ✓" : "Simpan"}</button></span>`;
+  const seg = (k: "now" | "hist", label: string) => `<button class="${S.qadView === k ? "on" : ""}" data-act="qadv" data-k="${k}">${label}</button>`;
+  const head = `<div class="mb-3 flex flex-wrap items-center justify-between gap-2"><div class="seg">${seg("now", "Shift berjalan")}${seg("hist", `Riwayat${missing.length ? ` · ${missing.length} belum diisi` : ""}`)}</div></div>`;
+
+  if (S.qadView === "now") {
+    const warn = missing.length ? `<button class="mb-3 flex w-full items-start gap-3 rounded-md border border-st-wl/40 bg-st-wl-bg p-3 text-left text-[13px]" data-act="qadv" data-k="hist">${icon("alert", "mt-0.5")}<span class="text-ink"><b>${missing.length} shift sebelumnya belum diisi QAD.</b><span class="block text-ink-2">Ketuk untuk cek riwayat dan melengkapinya.</span></span></button>` : "";
+    const body = now
+      ? `<div class="flex flex-wrap items-center justify-between gap-2"><div><div class="text-[15px] font-semibold">Shift ${esc(cur.sh)} · ${fD(cur.tgl)}</div><div class="text-xs text-muted">Pukul ${shiftWindow(cur.sh)} · sedang berjalan</div></div><span class="badge ${QB[now.status]}">${now.status}</span></div>
+        <dl class="mt-3 grid grid-cols-3 gap-2 text-xs"><div><dt class="text-muted">Qty WMS</dt><dd class="num text-base font-semibold">${fmt(now.wms)}</dd></div><div><dt class="text-muted">Counthings</dt><dd class="num text-base font-semibold">${fmt(now.cnt)}</dd></div><div><dt class="text-muted">Abnormal</dt><dd class="num text-base font-semibold ${now.abnormal ? "text-st-no" : ""}">${now.abnormal ? fmt(now.abnormal) : "–"}</dd></div></dl>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"><span class="text-[13px] font-medium">Qty QAD</span>${field(now)}</div>
+        <p class="mt-2 text-xs text-muted">Status OK bila Qty WMS, Counthings, dan QAD sama. Ketuk Simpan setelah mengisi.</p>`
+      : `<div class="grid place-items-center gap-1 p-6 text-center text-[13px] text-muted"><b class="text-ink">Belum ada voucher untuk Shift ${esc(cur.sh)} hari ini</b>Pukul ${shiftWindow(cur.sh)}. Rekap muncul setelah data shift ini diimpor.</div>`;
+    return `${head}${warn}<section class="card p-4">${body}</section>`;
+  }
+
+  const list = S.qadMiss ? missing : past;
+  const chk = `<label class="mb-3 flex items-center gap-2 text-[13px]"><input type="checkbox" class="size-4" data-chg="qadmiss"${S.qadMiss ? " checked" : ""}>Tampilkan hanya yang belum diisi (${missing.length})</label>`;
+  if (!list.length) return `${head}${chk}<div class="card grid place-items-center gap-1 p-8 text-center text-[13px] text-muted"><b class="text-ink">${S.qadMiss ? "Semua shift sebelumnya sudah diisi" : "Belum ada riwayat"}</b>${S.qadMiss ? "Tidak ada QAD yang terlewat." : "Riwayat muncul setelah shift berganti."}</div>`;
+  return `${head}${chk}<section class="card overflow-hidden">
+    <div class="hidden overflow-x-auto md:block"><table class="w-full"><thead><tr><th>Tanggal</th><th>Shift</th><th class="text-right">Qty WMS</th><th class="text-right">Counthings</th><th class="text-right">Abnormal</th><th>Status</th><th class="text-right">Qty QAD</th></tr></thead><tbody>
+    ${list.map((o) => `<tr><td class="whitespace-nowrap font-medium">${fD(o.tgl)}</td><td>${esc(o.sh)}</td><td class="num text-right">${fmt(o.wms)}</td><td class="num text-right">${fmt(o.cnt)}</td><td class="num text-right ${o.abnormal ? "text-st-no" : ""}">${o.abnormal ? fmt(o.abnormal) : "–"}</td><td><span class="badge ${QB[o.status]}">${o.status}</span></td><td class="text-right">${field(o)}</td></tr>`).join("")}
     </tbody></table></div>
-    <div class="divide-y divide-line md:hidden">${qr.map((o) => `<div class="grid gap-2 p-3"><div class="flex items-center justify-between gap-2"><b class="text-[13px]">${fD(o.tgl)} · Shift ${esc(o.sh)}</b><span class="badge ${QB[o.status]}">${o.status}</span></div>
+    <div class="divide-y divide-line md:hidden">${list.map((o) => `<div class="grid gap-2 p-3"><div class="flex items-center justify-between gap-2"><b class="text-[13px]">${fD(o.tgl)} · Shift ${esc(o.sh)}</b><span class="badge ${QB[o.status]}">${o.status}</span></div>
       <dl class="grid grid-cols-3 gap-2 text-xs"><div><dt class="text-muted">Qty WMS</dt><dd class="num text-sm font-semibold">${fmt(o.wms)}</dd></div><div><dt class="text-muted">Counthings</dt><dd class="num text-sm font-semibold">${fmt(o.cnt)}</dd></div><div><dt class="text-muted">Abnormal</dt><dd class="num text-sm font-semibold ${o.abnormal ? "text-st-no" : ""}">${o.abnormal ? fmt(o.abnormal) : "–"}</dd></div></dl>
-      <label class="flex items-center justify-between gap-3 text-xs text-muted">Qty QAD ${qadInput(o, "w-40")}</label></div>`).join("") || `<p class="p-4 text-[13px] text-muted">Belum ada data.</p>`}</div></section>`;
+      <div class="flex items-center justify-between gap-2 text-xs text-muted">Qty QAD ${field(o)}</div></div>`).join("")}</div></section>`;
 }
 
 export function tableView(): string {

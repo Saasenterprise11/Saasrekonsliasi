@@ -22,7 +22,7 @@ with sync_playwright() as p:
             r["panel_stays_open_on_role"]=pg.evaluate("document.querySelector('#mpanel').classList.contains('on')")
             pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
             r["esc_closes"]=not pg.evaluate("document.querySelector('#mpanel').classList.contains('on')")
-            pg.click(f"nav[aria-label='Menu utama']:visible [data-k=qad]"); pg.wait_for_timeout(200); r["qad"]=cnt(pg,"text=Qty QAD")>0
+            pg.click(f"nav[aria-label='Menu utama']:visible [data-k=qad]"); pg.wait_for_timeout(200); r["qad"]=cnt(pg,"text=Shift berjalan")>0
             pg.click(f"nav[aria-label='Menu utama']:visible [data-k=data]"); pg.wait_for_timeout(200); r["data"]=cnt(pg,"text=Laporan Voucher")>0
         else:
             r["top_tabs"]=cnt(pg,"header [role=tab]:visible")==4 and cnt(pg,"[data-act=mopen]:visible")==0 and cnt(pg,"nav.fixed:visible")==0

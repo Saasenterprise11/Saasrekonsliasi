@@ -6,7 +6,7 @@ import {
   SYNC_EVERY_MS, clearPending, compareNow, renderPending, setSync, syncNow,
 } from "./state";
 import { parseSheetUrl } from "./sheetSync";
-import { todayISO, exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
+import { currentShift, qadLocked, exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
 import { dataView, drawerView, homeView, shell, skeletonView, tableView, toastView, menuPanelView } from "./ui/views";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel);
@@ -97,6 +97,19 @@ const ACT: Record<string, Handler> = {
   },
   "sync-clear": () => { setSync({ url: "" }); notify(); },
   paste: () => importPaste($<HTMLTextAreaElement>("#paste")?.value ?? ""),
+  qadv: (el) => { S.qadView = el.dataset.k === "hist" ? "hist" : "now"; notify(); },
+  qadsave: (el) => {
+    const key = String(el.dataset.key);
+    // Cari pasangan input dari tombol itu sendiri: tabel (desktop) dan kartu (ponsel) sama-sama ada di halaman.
+    const inp = el.parentElement?.querySelector<HTMLInputElement>("input[data-qad]");
+    if (!inp) return;
+    const v = inp.value.replace(/[^\d]/g, "");
+    if (v === "") { toast("Isi Qty QAD dulu, lalu ketuk Simpan.", "warn"); inp.focus(); return; }
+    if (qadLocked(key, String(S.qad[key] ?? "") !== "", S.me)) { toast("QAD shift lampau yang sudah terisi tidak bisa diubah.", "warn"); return; }
+    setQad(key, v); notify();
+    const [tgl, sh] = key.split("|");
+    toast(S.storeErr ? "QAD tidak bisa disimpan permanen di perangkat ini." : `QAD Shift ${sh} (${tgl.split("-").reverse().join("/")}) tersimpan`, S.storeErr ? "warn" : undefined);
+  },
   mopen: () => setMenu(true),
   mclose: () => setMenu(false),
   menu: (el) => {
@@ -154,6 +167,7 @@ const ACT: Record<string, Handler> = {
 
 const CHG: Record<string, (el: HTMLInputElement | HTMLSelectElement) => void> = {
   "sync-auto": (el) => { setSync({ on: (el as HTMLInputElement).checked }); notify(); if ((el as HTMLInputElement).checked) void syncNow({ auto: true, busyUi }); },
+  qadmiss: (el) => { S.qadMiss = (el as HTMLInputElement).checked; notify(); },
   role: (el) => setMe({ role: el.value as "shift" | "spv" | "admin" }),
   mygroup: (el) => setMe({ group: el.value }),
   mode: (el) => setMode(el.value as "last" | "max"),
@@ -178,12 +192,21 @@ function bind() {
   document.addEventListener("change", (e) => {
     const t = e.target as HTMLInputElement | HTMLSelectElement;
     if (t.dataset?.chg && CHG[t.dataset.chg]) { CHG[t.dataset.chg](t); return; }
-    if (t.dataset?.qad) { setQad(t.dataset.qad, t.value); notify(); return; }
     // Kolom cari sengaja tidak render ulang saat blur: itu menelan ketukan pertama pada baris/tombol.
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
+  document.addEventListener("keydown", (e) => {
+    const t = e.target as HTMLInputElement;
+    if (e.key === "Enter" && t.dataset?.qad) { e.preventDefault(); t.parentElement?.querySelector<HTMLButtonElement>("[data-act=qadsave]")?.click(); }
+  });
   document.addEventListener("input", (e) => {
     const t = e.target as HTMLInputElement;
+    if (t.dataset?.qad) {
+      const d = t.value.replace(/[^\d]/g, ""); if (d !== t.value) t.value = d;
+      const b = t.parentElement?.querySelector<HTMLButtonElement>("[data-act=qadsave]");
+      if (b) { b.disabled = d === "" || d === t.dataset.saved; b.textContent = d !== "" && d === t.dataset.saved ? "Tersimpan ✓" : "Simpan"; b.classList.toggle("btn-primary", !b.disabled); }
+      return;
+    }
     if (t.id !== "q") return;
     clearTimeout(timer);
     timer = setTimeout(() => { setFilters({ q: t.value.trim().toUpperCase() }); renderList(); }, 120);
@@ -211,9 +234,10 @@ async function boot() {
   setRenderer(render, renderToast);
   bind();
   render();
-  // Pergantian hari: peran shift otomatis beralih ke tampilan hari baru (kosong sampai data diimpor).
-  let day = todayISO();
-  const roll = () => { if (todayISO() !== day) { day = todayISO(); if (S.me.role === "shift") { S.pg = 1; S.drawer = null; notify(); } } };
+  // Pergantian shift (07.00 / 15.00 / 23.00): Rekap QAD dan tampilan peran shift beralih otomatis ke shift/hari kerja baru.
+  const sk = () => { const c = currentShift(); return `${c.tgl}|${c.sh}`; };
+  let cur = sk();
+  const roll = () => { if (sk() !== cur) { cur = sk(); if (S.me.role === "shift") { S.pg = 1; S.drawer = null; } notify(); } };
   setInterval(roll, 30_000);
   // Refresh otomatis rekap foto tiap menit (hanya saat tab terlihat); susul bila tab baru aktif kembali.
   const tick = () => { if (!document.hidden && S.sync.url && S.sync.on) void syncNow({ auto: true, busyUi }); };

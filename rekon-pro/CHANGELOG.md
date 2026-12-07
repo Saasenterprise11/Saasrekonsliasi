@@ -82,6 +82,13 @@ Redesain "lembar kerja gudang" (audit ala unslop → arah → perbaikan bertahap
 - Skrip uji responsif `tools/e2e-responsive.py` (390/820/1366px; butuh `vite --port 5199` + Playwright).
 - Perbaikan: bayangan panel detail bocor saat tertutup; "0%" untuk persentase kecil kini "<1%".
 
+## 5.7.0 — 2026-12-07
+- Rekap QAD hanya untuk **shift yang sedang berjalan** (shift 1: 07.00–15.00, 2: 15.00–23.00, 3: 23.00–07.00; dini hari sebelum 07.00 masih shift 3 hari kerja kemarin). Isi Qty QAD lalu ketuk **Simpan**; berganti shift otomatis.
+- **Riwayat**: daftar shift sebelumnya, default hanya yang **belum diisi**. Yang lupa diisi boleh diisi di sini; yang sudah terisi **terkunci** (Team Shift). SPV/Admin tetap bisa mengoreksi.
+- Peran Shift: hari kerja berganti pukul 07.00 (bukan tengah malam), sehingga shift malam tidak terpotong.
+- Perbaikan: tombol Simpan di Riwayat tidak aktif di ponsel (dicari dari pasangannya, bukan dari kunci).
+- Tes: `tools/e2e-qad.py`, unit test kunci & shift berjalan.
+
 ## 5.6.0 — 2026-12-07
 - Navigasi ala AppSheet untuk ponsel/tablet (<1024px): tab bawah (Daftar · Ringkasan · Rekap QAD · Data) + ikon ☰ di pojok kiri atas yang membuka panel menu (semua menu, pilihan Peran/Grup, info mesin). Judul layar aktif tampil di bar atas. Desktop (≥1024px) tetap memakai tab di atas.
 - Tes: `tools/e2e-nav.py`; tes shift-day disesuaikan (peran kini dipilih lewat panel di ponsel).

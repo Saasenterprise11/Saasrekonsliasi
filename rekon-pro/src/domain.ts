@@ -66,6 +66,11 @@ export function currentShift(now = new Date()): { tgl: string; sh: string } {
   if (h < SHIFT_START["1"]) d.setDate(d.getDate() - 1);
   return { tgl: todayISO(d), sh };
 }
+/** Peran shift: QAD shift lampau yang sudah terisi terkunci; yang lupa diisi tetap boleh diisi lewat Riwayat. */
+export const qadLocked = (key: string, filled: boolean, me: Me, now = new Date()) => {
+  const c = currentShift(now);
+  return me.role === "shift" && filled && key !== `${c.tgl}|${c.sh}`;
+};
 /** "Hari kerja" shift: berganti pukul 07.00, bukan tengah malam. */
 export const shiftDay = (now = new Date()) => currentShift(now).tgl;
 /** Peran shift hanya melihat grupnya pada hari kerja ini (anyDay=true untuk riwayat QAD). */
