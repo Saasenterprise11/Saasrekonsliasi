@@ -72,3 +72,23 @@ describe("migrateSheetUrl", () => {
     expect(migrateSheetUrl(other)).toBe(other);
   });
 });
+
+describe("ekor Sheet: pulihkan nama bercap waktu yang dikosongkan gviz", () => {
+  it("firstBlankNameRow dan tailCsvUrl", async () => {
+    const { firstBlankNameRow, tailCsvUrl, parseSheetUrl, csvToRows } = await import("./sheetSync");
+    const main = csvToRows('Nama Foto,Total Count,Tanggal Foto\n4000001,10,01/11/2026 8:00\n4000002,11,01/11/2026 8:01\n,170,08/12/2026 2:45\n4051550,0,07/12/2026 23:44\n');
+    expect(firstBlankNameRow(main)).toBe(4); // baris Sheet ke-4 (judul = 1)
+    const ref = parseSheetUrl("https://docs.google.com/spreadsheets/d/1HUO0bYa-ClVROP8aAsl58tnRvL9mHCGENUQD4sV3yD4/edit#gid=830982428")!;
+    const u = tailCsvUrl(ref, 4, 300)!;
+    expect(u).toContain("gviz/tq?tqx=out:csv&gid=830982428&range=A4:C300&headers=0");
+  });
+  it("mergeTail menambah nama baru tanpa menduplikasi", async () => {
+    const { mergeTail, csvToRows } = await import("./sheetSync");
+    const main = csvToRows('Nama Foto,Total Count,Tanggal Foto\n4000001,10,01/11/2026 8:00\n,170,08/12/2026 2:45\n4051550,0,07/12/2026 23:44\n');
+    const tail = '4051602_2026-12-08-024545,170,08/12/2026 2:45\n4051550,0,07/12/2026 23:44\n,,\n4051601_2026-12-08-024503,60,08/12/2026 2:45\n';
+    const m = mergeTail(main, tail);
+    expect(m.recovered).toBe(2);
+    expect(m.rows.map((r) => r["Nama Foto"]).filter(Boolean)).toEqual(["4000001", "4051550", "4051602_2026-12-08-024545", "4051601_2026-12-08-024503"]);
+    expect(mergeTail(main, "<!doctype html><html>").recovered).toBe(0);
+  });
+});

@@ -167,7 +167,7 @@ export function activityLogView(): string {
     const [t, c] = tag[e.k] ?? [e.k, "term-dim"];
     return `<li class="${c}"><span class="term-dim">${hm(e.t)}</span> ${t} ${esc(e.m)}${e.n && e.n > 1 ? ` <span class="term-dim">x${e.n}</span>` : ""}</li>`;
   }).join("");
-  const via = sy.via === "export" ? "export" : sy.via === "gviz" ? "gviz" : sy.via === "pub" ? "pub" : "-";
+  const via = sy.via || "-";
   return `<section class="card mb-4 p-4" aria-label="Log aktivitas sistem">
     <div class="flex items-center justify-between gap-3"><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Rekap masuk?</h2><span class="badge ${state[1]}" role="status">${state[0]}</span></div>
     <ul class="term mt-3" aria-live="polite" aria-label="Log terminal">

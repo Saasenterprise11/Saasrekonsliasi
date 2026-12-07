@@ -75,3 +75,42 @@ export function csvToRows(text: string): Row0[] {
 
 /** Respons HTML (halaman login/error) berarti Sheet tidak dibagikan dengan benar. */
 export const looksLikeHtml = (t: string) => /^\s*<(!doctype|html|head|body)/i.test(t);
+
+
+/**
+ * URL gviz untuk potongan baris (ekor Sheet) tanpa judul kolom. Tipe kolom dinilai dari potongan ini,
+ * sehingga nama bercap waktu (mayoritas di ekor) ikut terbaca walau di seluruh kolom mereka minoritas.
+ */
+export function tailCsvUrl(ref: SheetRef, startRow: number, endRow: number, bust = Date.now()): string | null {
+  if (ref.kind !== "d") return null;
+  const tab = ref.gid ? `gid=${ref.gid}` : "sheet=REKAP";
+  return `https://docs.google.com/spreadsheets/d/${ref.id}/gviz/tq?tqx=out:csv&${tab}&range=A${startRow}:C${endRow}&headers=0&_=${bust}`;
+}
+
+/** Posisi baris (nomor baris Sheet) pertama yang Total Count-nya ada tetapi Nama Foto kosong; -1 bila tidak ada. */
+export function firstBlankNameRow(rows: Row0[]): number {
+  if (!rows.length) return -1;
+  const [a, b] = nameCountKeys(rows[0]);
+  const i = rows.findIndex((r) => String(r[a] ?? "").trim() === "" && String(r[b] ?? "").trim() !== "");
+  return i < 0 ? -1 : i + 2; // baris 1 = judul
+}
+
+export function nameCountKeys(r0: Row0): [string, string, string] {
+  const k = Object.keys(r0);
+  return [k.find((x) => /nama/i.test(x)) ?? k[0], k.find((x) => /count/i.test(x)) ?? k[1], k.find((x) => /tanggal|waktu/i.test(x)) ?? k[2]];
+}
+
+/** Tambahkan baris dari ekor (kolom A:C) yang namanya belum ada di data utama. */
+export function mergeTail(main: Row0[], tailCsv: string): { rows: Row0[]; recovered: number } {
+  if (!main.length || looksLikeHtml(tailCsv)) return { rows: main, recovered: 0 };
+  const [a, b, c] = nameCountKeys(main[0]);
+  const seen = new Set(main.map((r) => String(r[a] ?? "").trim()));
+  const added: Row0[] = [];
+  for (const r of parseCsv(tailCsv)) {
+    const n = (r[0] ?? "").trim();
+    if (!n || seen.has(n)) continue;
+    seen.add(n);
+    added.push({ [a]: n, [b]: r[1] ?? "", [c]: r[2] ?? "" } as Row0);
+  }
+  return { rows: main.concat(added), recovered: added.length };
+}

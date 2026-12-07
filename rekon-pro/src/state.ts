@@ -3,7 +3,7 @@ import { newestPhotos } from "./recent";
 import type { DupMode, Engine, Issue, Photo, Row, Voucher } from "./engine/types";
 import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
 import { demoData } from "./demo";
-import { type SyncFailure, SYNC_MESSAGES, csvToRows, looksLikeHtml, parseSheetUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
+import { type SyncFailure, SYNC_MESSAGES, csvToRows, firstBlankNameRow, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
 import { ingestPaste, ingestPhotoRows, ingestVouchers, readSheet } from "./ingest";
 
 export interface SyncState {
@@ -16,7 +16,7 @@ export interface SyncState {
   fresh: number;        // foto baru yang masuk pada tarikan terakhir
   lastPhoto: string;    // waktu foto terakhir di rekap (apa adanya dari Sheet)
   verified: string;     // ISO waktu terakhir isi rekap terverifikasi (terbaca valid)
-  via: "" | "export" | "gviz" | "pub"; // jalur yang berhasil dipakai menarik CSV
+  via: "" | "export" | "gviz" | "gviz+tail" | "pub"; // jalur yang berhasil dipakai menarik CSV
   blank: number;        // baris tanpa Nama Foto yang dilewati (tanda data tidak lengkap)
   recent: Capture[];    // 6 rekap terbaru di Sheet menurut waktu foto (terbaru di atas)
 }
@@ -296,7 +296,22 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     const { text, via } = await fetchSheetCsv(ref);
     const rowsIn = csvToRows(text);
     if (!rowsIn.length) throw new SyncError("EMPTY");
-    const ing = ingestPhotoRows(rowsIn, S.engine);
+    // gviz mengosongkan nama yang tipenya minoritas di kolom. Tarik ulang ekor Sheet (tipe dinilai dari potongan itu) lalu gabungkan.
+    let rowsAll = rowsIn, recovered = 0, viaUsed = via;
+    const blankAt = via === "gviz" ? firstBlankNameRow(rowsIn) : -1;
+    if (blankAt > 0) {
+      try {
+        const start = Math.max(2, blankAt - 20), end = rowsIn.length + 300;
+        const tu = tailCsvUrl(ref, start, end);
+        const res = tu ? await fetch(tu, { cache: "no-store" }) : null;
+        if (res && res.ok) {
+          const m = mergeTail(rowsIn, await res.text());
+          rowsAll = m.rows; recovered = m.recovered;
+          if (recovered > 0) viaUsed = "gviz+tail";
+        }
+      } catch { /* tanpa ekor: tetap pakai data utama, peringatan tampil */ }
+    }
+    const ing = ingestPhotoRows(rowsAll, S.engine);
     S.fi = ing.issues;
     if (!ing.ok) {
       const i = ing.issues[0];
@@ -321,9 +336,10 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     }
     const withTs = ing.photos.filter((p) => /_\d{4}-\d{2}-\d{2}-\d{6}/.test(p.n)).length;
     logAct("VERIFY", `${ing.photos.length} foto ok · ${withTs} cap waktu`);
-    const blank = rowsIn.filter((r) => Object.values(r).some((v) => String(v).trim() !== "")).length - ing.photos.length;
-    S.sync.via = via; S.sync.blank = Math.max(0, blank);
-    if (blank > 0) logAct("WARN", `${blank} baris tanpa nama dilewati`);
+    const [nk, ck] = nameCountKeys(rowsIn[0]);
+    const blankMain = rowsIn.filter((r) => String(r[nk] ?? "").trim() === "" && String(r[ck] ?? "").trim() !== "").length;
+    S.sync.via = viaUsed; S.sync.blank = Math.max(0, blankMain - recovered);
+    if (S.sync.blank > 0) logAct("WARN", `${S.sync.blank} baris tanpa nama dilewati`);
     const same = !S.demo && JSON.stringify(ing.photos) === JSON.stringify(S.f);
     if (same) { logAct("SYNC", "tidak ada data baru"); return "same"; }
     logAct("SYNC", hadBefore ? `+${fresh} data baru (total ${ing.photos.length})` : `data awal ${ing.photos.length} foto`);
