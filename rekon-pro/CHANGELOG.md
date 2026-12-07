@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 5.11.0 — 2026-12-07
+**UI/UX berbeda per peran** (lihat LOGIC.txt.md §10).
+- **Team Shift:** menu hanya "Tugas saya" dan Rekap QAD; beranda "Tugas hari ini" dengan angka besar voucher yang perlu ditangani dan progres beres; tab status ringkas (Semua · Perlu tindak lanjut · Sesuai); tanpa KPI penuh, Ringkasan, Import, dan Data.
+- **Supervisor:** beranda "Antrian tindak lanjut" dengan kartu antrian per grup A–D (klik untuk memfilter), langsung membuka daftar yang belum beres.
+- **Admin:** tetap gambaran penuh + status kesehatan data; satu-satunya peran yang bisa Reset data.
+- Filter awal "Perlu tindak lanjut" (Shift & Supervisor) tidak ditampilkan sebagai chip. Rute `#/data` ditolak untuk Team Shift.
+- e2e `e2e-shift-day.py` disesuaikan dengan tampilan baru.
+
 ## 5.10.0 — 2026-12-07
 - **Palet putih-abu enterprise:** latar abu dingin (#f6f7f9), kartu putih, garis abu tipis, teks slate (#101828), aksen grafit untuk tombol utama dan tab aktif. Teal dan krem hangat dihapus. Warna keras hanya untuk status (hijau/merah/biru/oranye/ungu, gaya Untitled UI).
 - Bayangan setipis garis pada kartu dan tombol; tautan bergaris bawah halus. Mode gelap slate-navy ikut disesuaikan.

@@ -89,6 +89,7 @@ const ACT: Record<string, Handler> = {
   demo: () => { loadDemoData(); notify(); },
   reset: () => { if (confirm("Reset data voucher & foto?\nData yang dimuat di perangkat ini akan dihapus. Catatan tetap tersimpan.")) { resetData(); notify(); } },
   compare: () => { void compareNow(); },
+  grp: (el) => { setFilters({ gr: S.filters.gr === el.dataset.k ? "all" : String(el.dataset.k), st: "fu" }); S.tab = "list"; S.pg = 1; notify(); },
   "sync-save": () => {
     const v = $<HTMLInputElement>("#sheet-url")?.value ?? "";
     if (!parseSheetUrl(v)) { toast("Link Google Sheet tidak dikenali. Salin link dari bilah alamat Sheet.", "warn"); return; }
@@ -192,7 +193,7 @@ function bind() {
     const row = (e.target as HTMLElement).closest<HTMLElement>("tr[data-act='open']");
     if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDrawer(String(row.dataset.no)); }
   });
-  addEventListener("hashchange", () => { S.view = location.hash === "#/data" ? "data" : "home"; S.drawer = null; render(); scrollTo(0, 0); });
+  addEventListener("hashchange", () => { S.view = location.hash === "#/data" && S.me.role !== "shift" ? "data" : "home"; S.drawer = null; render(); scrollTo(0, 0); });
 }
 
 /** Pengguna sedang mengetik atau membuka detail: jangan gambar ulang halaman. */
@@ -206,6 +207,7 @@ async function boot() {
   const app = $("#app"); if (app) app.innerHTML = skeletonView();
   const engine = await loadEngine();
   initState(engine);
+  if (S.me.role !== "admin" && S.filters.st === "all") S.filters.st = "fu";
   setRenderer(render, renderToast);
   bind();
   render();

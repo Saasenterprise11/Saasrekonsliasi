@@ -2,7 +2,7 @@
 import type { Issue, Row, Status } from "../engine/types";
 import {
   GROUPS, ROLE_LABEL, STATUS_HELP, STATUS_KEYS, STATUS_LABEL, type Role,
-  groupShift, isDone, isLead, itemStats, kpis, qadRecap, tableRows, todayISO,
+  canImport, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, todayISO,
 } from "../domain";
 import { S } from "../state";
 import { dcls, esc, fD, fDT, fmt, icon, pctS, sgn, shortItem, type IconName } from "./format";
@@ -56,25 +56,27 @@ const MENU: { id: "list" | "sum" | "qad" | "data"; label: string; ic: IconName }
 
 const roleSelect = (id: string) => `<label class="sr-only" for="${id}">Peran</label><select id="${id}" class="inp w-full" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === S.me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`;
 const groupSelect = (id: string) => S.me.role === "shift" ? `<label class="sr-only" for="${id}">Grup</label><select id="${id}" class="inp w-full" data-chg="mygroup">${GROUPS.map((g) => `<option value="${g}"${g === S.me.group ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : "";
-const activeMenu = () => (S.view === "data" ? "data" : S.tab);
+/** Menu per peran: Team Shift hanya "Tugas saya" dan Rekap QAD (lihat); Supervisor & Admin lengkap. */
+const menuFor = (me: { role: Role }) => (me.role === "shift" ? MENU.filter((n) => n.id === "list" || n.id === "qad").map((n) => (n.id === "list" ? { ...n, label: "Tugas saya" } : n)) : MENU);
+const activeMenu = () => { const t = S.view === "data" ? "data" : S.tab; return menuFor(S.me).some((n) => n.id === t) ? t : "list"; };
 const engineLabel = () => (S.engine.kind === "rust-wasm" ? `Rust · WASM v${esc(S.engine.version)}` : "TypeScript");
 
 /** Menu jendela di pojok kiri (ponsel/tablet): semua menu + peran + info mesin. */
 export function menuPanelView(): string {
   const on = activeMenu();
   return `<div class="flex h-12 shrink-0 items-center justify-between border-b border-line pl-4 pr-2"><b id="mTitle" class="text-sm font-semibold">REKON</b><button class="tap grid size-11 place-items-center rounded-md hover:bg-hover" data-act="mclose" aria-label="Tutup menu">${icon("x", "size-5")}</button></div>
-  <nav class="grid gap-0.5 p-2" aria-label="Menu">${MENU.map((n) => `<button class="tap flex h-12 items-center gap-3 rounded-md px-3 text-left text-[14px] ${on === n.id ? "bg-brand-50 font-semibold text-brand" : "text-ink-2 hover:bg-hover"}" data-act="menu" data-k="${n.id}"${on === n.id ? ' aria-current="page"' : ""}>${icon(n.ic, "size-5")}${n.label}</button>`).join("")}</nav>
+  <nav class="grid gap-0.5 p-2" aria-label="Menu">${menuFor(S.me).map((n) => `<button class="tap flex h-12 items-center gap-3 rounded-md px-3 text-left text-[14px] ${on === n.id ? "bg-brand-50 font-semibold text-brand" : "text-ink-2 hover:bg-hover"}" data-act="menu" data-k="${n.id}"${on === n.id ? ' aria-current="page"' : ""}>${icon(n.ic, "size-5")}${n.label}</button>`).join("")}</nav>
   <div class="mt-2 grid gap-2 border-t border-line p-4"><span class="text-xs font-medium text-muted">Peran</span>${roleSelect("role-m")}${groupSelect("grp-m")}</div>
   <p class="mt-auto border-t border-line p-4 text-xs text-faint">Mesin: ${engineLabel()}</p>`;
 }
 
 export function shell(content: string): string {
   const active = activeMenu(), me = S.me;
-  const cur = MENU.find((n) => n.id === active)!;
+  const cur = menuFor(me).find((n) => n.id === active) ?? MENU[0];
   const tabTop = (n: (typeof MENU)[number]) =>
     `<button class="tap -mb-px flex h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-[13px] font-medium ${active === n.id ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"}" data-act="menu" data-k="${n.id}" role="tab" aria-selected="${active === n.id}">${icon(n.ic)}${n.label}</button>`;
   const tabBottom = (n: (typeof MENU)[number]) =>
-    `<button class="tap flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${active === n.id ? "text-brand" : "text-muted"}" data-act="menu" data-k="${n.id}" role="tab" aria-selected="${active === n.id}">${icon(n.ic, "size-5")}${n.id === "list" ? "Daftar" : n.label}</button>`;
+    `<button class="tap flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${active === n.id ? "text-brand" : "text-muted"}" data-act="menu" data-k="${n.id}" role="tab" aria-selected="${active === n.id}">${icon(n.ic, "size-5")}${n.id === "list" ? (S.me.role === "shift" ? "Tugas" : "Daftar") : n.label}</button>`;
   const mark = `<svg class="size-6 shrink-0 text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5v14M10 5v14M15 5v14M20 5v14M2.5 16.5 22 7.5"/></svg>`;
   return `<header class="safe-t sticky top-0 z-30 border-b border-line bg-surface lg:hidden"><div class="flex h-12 items-center gap-1 px-1">
       <button class="tap grid size-11 shrink-0 place-items-center rounded-md hover:bg-hover" data-act="mopen" aria-label="Buka menu" aria-haspopup="dialog">${icon("menu", "size-5")}</button>
@@ -84,9 +86,9 @@ export function shell(content: string): string {
     <div class="mx-auto flex h-12 max-w-[1280px] items-center gap-3 px-8">
       <a href="#/" class="flex items-center gap-2 text-sm font-bold tracking-[0.18em]" aria-label="REKON">${mark}<span>REKON</span></a>
       <div class="ml-auto flex items-center gap-2"><div class="w-36">${roleSelect("role")}</div>${me.role === "shift" ? `<div class="w-28">${groupSelect("grp")}</div>` : ""}</div></div>
-    <nav class="mx-auto flex max-w-[1280px] px-7" role="tablist" aria-label="Menu utama">${MENU.map(tabTop).join("")}</nav></header>
+    <nav class="mx-auto flex max-w-[1280px] px-7" role="tablist" aria-label="Menu utama">${menuFor(me).map(tabTop).join("")}</nav></header>
   <main class="mx-auto max-w-[1280px] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-8 lg:pt-6">${content}<p class="mt-8 hidden text-xs text-faint lg:block">Mesin hitung: ${engineLabel()}</p></main>
-  <nav class="safe-b2 fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface lg:hidden" role="tablist" aria-label="Menu utama">${MENU.map(tabBottom).join("")}</nav>`;
+  <nav class="safe-b2 fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface lg:hidden" role="tablist" aria-label="Menu utama">${menuFor(me).map(tabBottom).join("")}</nav>`;
 }
 
 // --------------------------------------------------------------------- data
@@ -126,7 +128,7 @@ export function dataView(): string {
   ];
   const ready = S.v.length && S.f.length;
   return `${pageHead("Data voucher &amp; foto", "Muat laporan voucher dari WMS dan rekap foto hasil counting.",
-    `<button class="btn" data-act="demo">Muat data contoh</button>${S.v.length || S.f.length ? `<button class="btn btn-danger" data-act="reset">Reset data</button>` : ""}`)}
+    `<button class="btn" data-act="demo">Muat data contoh</button>${(S.v.length || S.f.length) && S.me.role === "admin" ? `<button class="btn btn-danger" data-act="reset">Reset data</button>` : ""}`)}
   <div class="card p-4">
     <h2 class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Langkah 1 · Laporan voucher</h2>
     ${dz("fv", 1, S.v.length > 0, "Laporan Voucher", `${fmt(S.v.length)} voucher dimuat`, "Pilih file .xlsx dari WMS")}
@@ -155,11 +157,11 @@ export function homeView(): string {
   const mi = "tap w-full px-3 py-2 text-left text-[13px] hover:bg-hover";
   const menu = ready ? `<details class="menu relative"><summary class="btn list-none [&::-webkit-details-marker]:hidden">Ekspor <span aria-hidden="true" class="text-faint">▾</span></summary>
     <div class="absolute right-0 z-20 mt-1 w-52 rounded-md border border-line bg-surface py-1 shadow-md"><button class="${mi}" data-act="lori">Lori tanpa foto</button><button class="${mi}" data-act="copy">Salin hasil (Sheet/Excel)</button>${isLead(me) ? `<button class="${mi}" data-act="csv">Ekspor CSV</button>` : ""}</div></details>` : "";
-  let h = pageHead("Rekonsiliasi voucher",
-    me.role === "shift" ? `Voucher Grup ${esc(me.group)}: qty WMS dibandingkan hasil counting foto.` : "Qty voucher WMS dibandingkan hasil counting foto.",
-    `${S.sync.url ? `<button class="btn btn-primary" data-act="compare"${S.sync.status === "loading" ? " disabled" : ""}>${icon("sync", S.sync.status === "loading" ? "animate-spin" : "")}Compare</button>` : ""}<a class="btn ${ready || S.sync.url ? "" : "btn-primary"}" href="#/data">Import data</a>${menu}`);
-  if (me.role === "shift") {
-    const n = S.rows.filter((r) => r.gr === me.group && r.tgl === todayISO()).length;
+  let h = pageHead(me.role === "shift" ? "Tugas hari ini" : me.role === "spv" ? "Antrian tindak lanjut" : "Rekonsiliasi voucher",
+    me.role === "shift" ? `Grup ${esc(me.group)} · ${fD(todayISO())}. Selesaikan voucher yang selisih atau belum ada foto.` : me.role === "spv" ? "Voucher yang belum beres, per grup dan shift. Tandai sudah dicek setelah ditindaklanjuti." : "Qty voucher WMS dibandingkan hasil counting foto. Kelola sumber data dan kesehatannya di sini.",
+    `${S.sync.url ? `<button class="btn btn-primary" data-act="compare"${S.sync.status === "loading" ? " disabled" : ""}>${icon("sync", S.sync.status === "loading" ? "animate-spin" : "")}Compare</button>` : ""}${canImport(me) ? `<a class="btn ${ready || S.sync.url ? "" : "btn-primary"}" href="#/data">Import data</a>` : ""}${menu}`);
+  if (me.role === "shift" && !S.rows.some((r) => r.gr === me.group && r.tgl === todayISO())) {
+    const n = 0;
     h += `<div class="mb-3 flex gap-3 rounded-md border border-line bg-surface-2 p-3 text-[13px]" role="status"><div class="min-w-0"><b>Shift hari ini · ${fD(todayISO())} · Grup ${esc(me.group)}</b><div class="text-muted">${n ? `${fmt(n)} voucher hari ini. Data hari sebelumnya tidak ditampilkan.` : "Belum ada voucher hari ini. Tampilan terisi setelah data hari ini diimpor; data hari sebelumnya tidak ditampilkan."}</div></div></div>`;
   }
 
@@ -167,7 +169,7 @@ export function homeView(): string {
     return h + `<div class="card grid place-items-center gap-3 px-6 py-12 text-center"><span class="grid size-12 place-items-center rounded-full bg-brand-50 text-brand">${icon("file", "size-6")}</span><div><b class="block text-base text-ink">Belum ada data untuk direkonsiliasi</b><span class="mx-auto mt-1 block max-w-sm text-[13px] text-muted">Muat laporan voucher dari WMS dan rekap foto Counthings. Hasil tampil otomatis setelah keduanya masuk.</span></div><div class="flex flex-wrap justify-center gap-2"><a class="btn btn-primary" href="#/data">Import data</a><button class="btn" data-act="demo">Coba data contoh</button></div></div>`;
   }
 
-  h += `<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">${S.demo ? `<span class="badge bg-st-wl-bg text-st-wl">DATA CONTOH</span><span class="text-muted">Bukan data asli.</span>` : `<span class="badge bg-st-ok-bg text-st-ok">Data aktif</span>`}
+  if (me.role !== "shift") h += `<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">${S.demo ? `<span class="badge bg-st-wl-bg text-st-wl">DATA CONTOH</span><span class="text-muted">Bukan data asli.</span>` : `<span class="badge bg-st-ok-bg text-st-ok">Data aktif</span>`}
     <span class="tnum text-muted">${fmt(S.v.length)} voucher · ${fmt(S.f.length)} foto${S.at ? ` · dimuat ${fDT(S.at)}` : ""}</span>${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0) ? `<a href="#/data" class="badge bg-st-wl-bg text-st-wl" title="Lihat penjelasan dan solusinya">${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0)} peringatan data</a>` : ""}${S.sync.url ? `<span class="flex items-center gap-1.5 text-xs text-muted">· Google Sheet: ${syncStatus()}</span>` : isLead(me) ? `<a class="text-xs font-medium text-brand" href="#/data">· Hubungkan Google Sheet</a>` : ""}</div>`;
   // KPI: satu strip, bukan empat kartu
   const K = kpis(rows, me, f, notes);
@@ -180,7 +182,7 @@ export function homeView(): string {
   const kFoto = kpi("Voucher / Foto", `${fmt(K.total)} / ${fmt(K.withPhoto)}`, K.total - K.withPhoto ? `<span class="text-st-no">${fmt(K.total - K.withPhoto)} belum ada foto</span>` : "Semua ada foto", "no", "", "!hidden lg:!block");
   const kOk = kpi("Tingkat kesesuaian", `<span class="text-st-ok">${pctS(K.pct)}</span>`, `${fmt(K.ok)} dari ${fmt(K.total)} voucher sesuai`, "ok", `<i class="absolute inset-x-0 bottom-0 h-1 bg-hover"><b class="block h-full bg-st-ok" style="width:${pctW}%"></b></i>`);
   const kFu = kpi("Perlu tindak lanjut", `<span class="${K.followUp ? "text-st-no" : ""}">${fmt(K.followUp)}</span>`, `${fmt(K.checked)} sudah dicek`, "fu");
-  h += `<div class="mb-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:mb-4 lg:grid-cols-4">${kOk}${kFoto}${kQty}${kFu}</div>
+  if (me.role !== "shift") h += `<div class="mb-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:mb-4 lg:grid-cols-4">${kOk}${kFoto}${kQty}${kFu}</div>
     <details class="mb-4 rounded-lg border border-line bg-surface text-[13px] lg:hidden"><summary class="tap flex cursor-pointer items-center justify-between px-3.5 py-2.5 text-muted">Rincian foto &amp; qty<span aria-hidden="true">▾</span></summary><dl class="grid gap-2 border-t border-line px-3.5 py-3"><div class="flex justify-between gap-3"><dt class="text-muted">Voucher / Foto</dt><dd class="num font-semibold">${fmt(K.total)} / ${fmt(K.withPhoto)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Tanpa foto</dt><dd class="num ${K.total - K.withPhoto ? "text-st-no" : ""}">${fmt(K.total - K.withPhoto)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Qty WMS</dt><dd class="num font-semibold">${fmt(K.qty)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Count foto</dt><dd class="num font-semibold">${fmt(K.count)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Selisih</dt><dd class="num font-semibold ${dcls(K.selisih)}">${sgn(K.selisih)}</dd></div></dl></details>`;
 
   // filter umum (berlaku untuk semua tab)
@@ -188,10 +190,19 @@ export function homeView(): string {
   const ds = [...new Set(base.map((v) => v.tgl))].sort();
   const shs = [...new Set(base.map((v) => v.sh))].sort();
   const chips: [string, string][] = [];
-  if (f.st !== "all") chips.push(["st", f.st === "fu" ? "Perlu tindak lanjut" : f.st === "dup" ? "Foto ganda" : STATUS_LABEL[f.st as Status]]);
+  // "Perlu tindak lanjut" adalah tampilan awal Shift & Supervisor, bukan filter yang perlu dihapus.
+  if (f.st !== "all" && !(f.st === "fu" && me.role !== "admin")) chips.push(["st", f.st === "fu" ? "Perlu tindak lanjut" : f.st === "dup" ? "Foto ganda" : STATUS_LABEL[f.st as Status]]);
   if (f.item) chips.push(["item", shortItem(f.item)]);
   if (f.q) chips.push(["q", "Cari " + f.q]);
   const anyFilter = chips.length > 0 || f.dt !== "all" || f.gr !== "all" || f.sh !== "all";
+  if (me.role === "shift") {
+    const tot = K.total, todo = K.followUp, beres = Math.max(0, tot - todo), w = tot ? Math.round((beres / tot) * 100) : 0;
+    h += `<section class="card relative mb-4 overflow-hidden p-4" aria-label="Ringkasan tugas hari ini"><div class="flex items-end justify-between gap-4"><div><div class="text-xs text-muted">${todo ? "Perlu ditangani" : "Semua voucher hari ini"}</div><div class="num mt-1 text-4xl font-semibold leading-none ${todo ? "text-st-no" : "text-st-ok"}">${todo ? fmt(todo) : "Beres"}</div></div><div class="text-right text-[13px] text-muted"><b class="num text-ink">${fmt(beres)}</b> dari <span class="num">${fmt(tot)}</span> voucher beres</div></div><i class="absolute inset-x-0 bottom-0 h-1 bg-hover"><b class="block h-full bg-st-ok" style="width:${w}%"></b></i></section>`;
+  }
+  if (me.role === "spv") {
+    const q = GROUPS.map((g) => [g, rows.filter((r) => r.gr === g && needsFollowUp(r, notes)).length] as const);
+    h += `<section class="mb-4" aria-label="Antrian per grup"><h2 class="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">Antrian per grup</h2><div class="grid grid-cols-4 gap-2">${q.map(([g, c]) => `<button class="card tap p-3 text-left hover:bg-hover ${f.gr === g ? "!border-brand" : ""}" data-act="grp" data-k="${g}" aria-pressed="${f.gr === g}"><span class="text-xs text-muted">Grup ${g}</span><b class="num block text-xl leading-7 ${c ? "text-st-no" : "text-st-ok"}">${fmt(c)}</b></button>`).join("")}</div></section>`;
+  }
   const sel = "inp w-full sm:w-auto";
   const selects = `${me.role === "shift" ? "" : `<select class="${sel} col-span-2 sm:col-span-1" data-chg="dt" aria-label="Tanggal"><option value="all">Semua tanggal</option>${ds.map((d) => `<option value="${esc(d)}"${d === f.dt ? " selected" : ""}>${fD(d)}</option>`).join("")}</select>`}
     ${isLead(me) ? `<select class="${sel}" data-chg="gr" aria-label="Grup"><option value="all">Semua grup</option>${GROUPS.map((g) => `<option value="${g}"${g === f.gr ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : ""}
@@ -205,7 +216,7 @@ export function homeView(): string {
     ${chips.map(([k, l]) => `<button class="rounded-md border border-line bg-surface px-2 py-1 text-xs hover:bg-hover" data-act="clear" data-k="${k}" aria-label="Hapus filter ${esc(l)}">${esc(l)} ✕</button>`).join("")}
     ${anyFilter ? `<button class="btn btn-sm" data-act="clear" data-k="all">Reset semua</button>` : ""}</div>`;
 
-  if (S.tab === "sum") return h + summaryView(K);
+  if (S.tab === "sum" && me.role !== "shift") return h + summaryView(K);
   if (S.tab === "qad") return h + qadView();
 
   // ---- Daftar voucher
@@ -215,7 +226,7 @@ export function homeView(): string {
   const dn = tableRows(rows, me, { ...f, st: "dup", q: "" }, notes).length;
   if (dn) T.push(["dup", "Foto ganda", dn]);
   const sortSel = (cls: string) => `<select class="inp ${cls}" data-chg="sort" aria-label="Urutan">${([["no|1", "Urut: No voucher"], ["d|1", "Urut: Counthings kurang dulu"], ["d|-1", "Urut: Counthings lebih dulu"], ["qty|-1", "Urut: Qty terbesar"]] as const).map(([v, l]) => `<option value="${v}"${v === sortKey ? " selected" : ""}>${l}</option>`).join("")}</select>`;
-  h += `<div class="no-sb -mx-4 mb-3 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Status">${T.map(([k, l, n]) => `<button role="tab" aria-selected="${f.st === k}" class="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] ${f.st === k ? "bg-brand-50 font-semibold text-brand" : "text-ink-2 hover:bg-hover"}" data-act="st" data-k="${k}">${l}<span class="num text-xs ${f.st === k ? "" : "text-muted"}">${fmt(n)}</span></button>`).join("")}</div>
+  h += `<div class="no-sb -mx-4 mb-3 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Status">${(me.role === "shift" ? T.filter(([k]) => ["fu", "all", "ok"].includes(k)) : T).map(([k, l, n]) => `<button role="tab" aria-selected="${f.st === k}" class="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] ${f.st === k ? "bg-brand-50 font-semibold text-brand" : "text-ink-2 hover:bg-hover"}" data-act="st" data-k="${k}">${l}<span class="num text-xs ${f.st === k ? "" : "text-muted"}">${fmt(n)}</span></button>`).join("")}</div>
   <div class="sticky top-[calc(3rem+env(safe-area-inset-top,0px))] z-20 -mx-4 mb-3 grid gap-2 bg-bg px-4 py-2 sm:mx-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-0 sm:py-0 lg:static">
     <div class="relative"><span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint">${icon("search")}</span><input id="q" class="inp w-full pl-9 uppercase placeholder:normal-case" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Cari no voucher atau no lori" value="${esc(f.q)}" aria-label="Cari"></div>
     ${sortSel("hidden w-auto sm:block")}</div>

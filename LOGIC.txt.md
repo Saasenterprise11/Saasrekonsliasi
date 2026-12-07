@@ -183,6 +183,18 @@ Qty QAD tersimpan di perangkat per kunci `tanggal|shift`. Team Shift hanya melih
 | Ekspor CSV | Tidak | Ya | Ya |
 | Kelola pengguna dan kebijakan | Tidak | Tidak | Ya |
 
+Tampilan per peran (rekon-pro):
+
+| | Team Shift | Supervisor | Admin |
+|---|---|---|---|
+| Menu | Tugas saya, Rekap QAD (lihat) | Daftar, Ringkasan, Rekap QAD, Data | sama dengan Supervisor |
+| Beranda | "Tugas hari ini": angka besar voucher yang perlu ditangani + progres beres | "Antrian tindak lanjut": kartu antrian per grup A–D (klik = filter) + KPI | "Rekonsiliasi voucher": KPI + status data (peringatan, Google Sheet) |
+| Tampilan awal daftar | Perlu tindak lanjut | Perlu tindak lanjut | Semua |
+| Import / Google Sheet | Tidak ada | Ya | Ya |
+| Reset data | Tidak | Tidak | Ya |
+
+Filter awal "Perlu tindak lanjut" untuk Shift dan Supervisor bukan filter yang perlu dihapus (tidak muncul sebagai chip); pindah ke tab "Semua" untuk melihat semuanya.
+
 Login:
 - Pilih nama. **PIN bersifat opsional** (kebijakan "Wajib PIN", default mati). PIN awal akun bawaan adalah `1234`.
 - Bila PIN wajib dan salah 5 kali, akun terkunci 30 detik.

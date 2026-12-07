@@ -43,6 +43,8 @@ export type Notes = Record<string, NoteEntry>;
 export type Qad = Record<string, string | number>;
 
 export const isLead = (me: Me) => me.role !== "shift";
+/** Import data & Google Sheet: Supervisor dan Admin (Team Shift hanya melihat dan mencatat). */
+export const canImport = (me: Me) => me.role !== "shift";
 export const isDone = (r: Row, notes: Notes) => !!notes[r.no]?.done;
 export const needsFollowUp = (r: Row, notes: Notes) => r.st !== "ok" && !isDone(r, notes);
 const p2 = (n: number) => String(n).padStart(2, "0");
