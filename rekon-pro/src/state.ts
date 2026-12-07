@@ -16,6 +16,8 @@ export interface SyncState {
   fresh: number;        // foto baru yang masuk pada tarikan terakhir
   lastPhoto: string;    // waktu foto terakhir di rekap (apa adanya dari Sheet)
   verified: string;     // ISO waktu terakhir isi rekap terverifikasi (terbaca valid)
+  via: "" | "export" | "gviz" | "pub"; // jalur yang berhasil dipakai menarik CSV
+  blank: number;        // baris tanpa Nama Foto yang dilewati (tanda data tidak lengkap)
   recent: Capture[];    // 6 rekap terbaru di Sheet menurut waktu foto (terbaru di atas)
 }
 
@@ -109,7 +111,7 @@ export function initState(engine: Engine) {
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
-    sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
+    sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", via: "", blank: 0, recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
     log: jget<ActEntry[]>(K.log, []).slice(-LOG_MAX),
   };
   logAct("SYSTEM", "Sistem dimulai");
@@ -244,7 +246,7 @@ export const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1HUO0bY
 const saveSync = () => jset(K.sync, { url: S.sync.url, on: S.sync.on });
 
 export function setSync(patch: Partial<Pick<SyncState, "url" | "on">>) {
-  S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0, fresh: 0, lastPhoto: "", verified: "", recent: [] } : {}) };
+  S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0, fresh: 0, lastPhoto: "", verified: "", via: "", blank: 0, recent: [] } : {}) };
   if (patch.url !== undefined) logAct("SOURCE", patch.url ? "Sumber Google Sheet dihubungkan" : "Sumber Google Sheet diputus");
   saveSync();
 }
@@ -252,17 +254,18 @@ export function setSync(patch: Partial<Pick<SyncState, "url" | "on">>) {
 class SyncError extends Error { constructor(public code: SyncFailure) { super(code); } }
 
 /** Coba endpoint gviz dulu, lalu endpoint ekspor sebagai cadangan. */
-async function fetchSheetCsv(ref: NonNullable<ReturnType<typeof parseSheetUrl>>): Promise<string> {
+async function fetchSheetCsv(ref: NonNullable<ReturnType<typeof parseSheetUrl>>): Promise<{ text: string; via: SyncState["via"] }> {
   // Ekspor CSV mentah lebih dulu bila tab dikenal (gid): endpoint gviz memaksa satu kolom jadi satu tipe, sehingga
   // kolom Nama Foto yang bercampur (angka saja + "4051602_2026-12-08-024545") kehilangan nama jenis minoritas.
   const gviz = sheetCsvUrl(ref), exp = sheetExportUrl(ref);
   const urls = (ref.gid && exp ? [exp, gviz] : [gviz, exp]).filter((u): u is string => !!u);
+  const viaOf = (u: string): SyncState["via"] => (u === exp ? "export" : ref.kind === "pub" ? "pub" : "gviz");
   let last: unknown = new SyncError("SHARE");
   for (const u of urls) {
     try {
       const res = await fetch(u, { cache: "no-store" });
       const text = await res.text();
-      if (res.ok && !looksLikeHtml(text)) return text;
+      if (res.ok && !looksLikeHtml(text)) return { text, via: viaOf(u) };
       last = new SyncError(!looksLikeHtml(text) && (res.status === 404 || res.status === 400) ? "NOTFOUND" : "SHARE");
     } catch (e) { last = e; }
   }
@@ -290,7 +293,7 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
   const before = new Set(S.f.map((p) => p.n));
   const hadBefore = !S.demo && before.size > 0;
   try {
-    const text = await fetchSheetCsv(ref);
+    const { text, via } = await fetchSheetCsv(ref);
     const rowsIn = csvToRows(text);
     if (!rowsIn.length) throw new SyncError("EMPTY");
     const ing = ingestPhotoRows(rowsIn, S.engine);
@@ -319,7 +322,8 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     }
     const withTs = ing.photos.filter((p) => /_\d{4}-\d{2}-\d{2}-\d{6}/.test(p.n)).length;
     logAct("VERIFY", `Data valid: ${ing.photos.length} foto terbaca (${withTs} bernama cap waktu, ${ing.photos.length - withTs} angka saja)`);
-    const blank = rowsIn.length - ing.photos.length;
+    const blank = rowsIn.filter((r) => Object.values(r).some((v) => String(v).trim() !== "")).length - ing.photos.length;
+    S.sync.via = via; S.sync.blank = Math.max(0, blank);
     if (blank > 0) logAct("VERIFY", `Peringatan: ${blank} baris tanpa Nama Foto terbaca dan dilewati`);
     const same = !S.demo && JSON.stringify(ing.photos) === JSON.stringify(S.f);
     if (same) { logAct("SYNC", "Tidak ada data baru masuk"); return "same"; }

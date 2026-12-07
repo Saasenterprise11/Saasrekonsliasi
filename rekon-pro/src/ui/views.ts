@@ -157,6 +157,7 @@ export function activityLogView(): string {
   const hm = (iso: string) => (iso ? new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "–");
   const stale = sy.verified ? Date.now() - Date.parse(sy.verified) > 60_000 : false;
   const state = !sy.url ? ["Belum terhubung", "bg-st-wl-bg text-st-wl"]
+    : sy.blank > 0 ? ["Data tidak lengkap", "bg-st-no-bg text-st-no"]
     : sy.status === "err" ? ["Gagal tarik data", "bg-st-no-bg text-st-no"]
     : !sy.verified ? ["Menunggu data", "bg-st-wl-bg text-st-wl"]
     : stale ? ["Terlambat", "bg-st-wl-bg text-st-wl"]
@@ -170,7 +171,8 @@ export function activityLogView(): string {
       <div class="bg-surface p-2.5"><div class="text-xs text-muted">Record baru</div><div class="num text-lg font-semibold ${sy.fresh ? "text-st-ok" : ""}">${sy.verified ? fmt(sy.fresh) : "–"}</div></div></div>
     ${sy.recent.length ? `<div class="mt-3 overflow-x-auto"><table class="w-full text-left text-[13px]"><caption class="pb-1 text-left text-xs text-muted">6 data terbaru di Sheet</caption><thead class="text-xs text-muted"><tr><th class="py-1 pr-2 font-medium">No (7 angka)</th><th class="py-1 pr-2 text-right font-medium">Qty</th><th class="py-1 font-medium">Waktu foto</th></tr></thead><tbody>${sy.recent.map((c) => `<tr class="border-t border-line"><td class="num py-1 pr-2 font-medium">${esc(c.no)}</td><td class="num py-1 pr-2 text-right ${!c.qty ? "text-st-no" : ""}">${c.qty == null ? "OCR gagal" : fmt(c.qty)}</td><td class="tnum py-1 text-muted">${esc(c.t || "–")}</td></tr>`).join("")}</tbody></table></div>` : ""}
     <ul class="mt-3 max-h-56 list-none overflow-y-auto rounded-md bg-surface-2 px-3 py-2 font-mono text-[12px] leading-5" aria-live="polite">${lines || `<li class="text-muted">Belum ada aktivitas</li>`}</ul>
-    <div class="mt-2 flex flex-wrap justify-between gap-x-3 text-xs text-muted"><span>Foto terakhir: ${esc(sy.lastPhoto || "–")}</span><span>Sinkron terakhir: ${sy.verified ? `${hm(sy.verified)} · <span data-ago="${sy.verified}"></span>` : "Belum terverifikasi"}</span></div>
+    ${sy.blank > 0 ? `<p class="mt-3 rounded-md bg-st-no-bg px-3 py-2 text-[13px] text-st-no" role="alert"><b>${fmt(sy.blank)} baris dilewati</b> karena Nama Foto terbaca kosong (Google mengosongkan nama yang jenisnya beda dari mayoritas kolom). Data di sini belum lengkap, dan sebagian voucher bisa tampil Tanpa Foto.</p>` : ""}
+    <div class="mt-2 flex flex-wrap justify-between gap-x-3 text-xs text-muted"><span>Foto terakhir: ${esc(sy.lastPhoto || "–")}</span><span>Jalur: ${sy.via === "export" ? "ekspor CSV" : sy.via === "gviz" ? "gviz" : sy.via === "pub" ? "terbit web" : "–"} · build ${typeof __BUILD__ === "string" ? esc(__BUILD__) : "dev"}</span><span>Sinkron terakhir: ${sy.verified ? `${hm(sy.verified)} · <span data-ago="${sy.verified}"></span>` : "Belum terverifikasi"}</span></div>
   </section>`;
 }
 
