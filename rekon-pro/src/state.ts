@@ -1,6 +1,6 @@
 /** Keadaan aplikasi, penyimpanan lokal, dan aksi data. */
 import { newestPhotos } from "./recent";
-import type { DupMode, Engine, Issue, Photo, Row, Voucher } from "./engine/types";
+import type { DateOrderOpt, DupMode, Engine, Issue, Photo, Row, Voucher } from "./engine/types";
 import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
 import { demoData } from "./demo";
 import { type SyncFailure, SYNC_MESSAGES, csvToRows, firstBlankNameRow, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
@@ -41,6 +41,8 @@ export interface AppState {
   at: string;
   demo: boolean;
   md: DupMode;
+  /** Format tanggal bergaris miring pada waktu foto di Sheet. auto = disimpulkan dari data. */
+  dof: DateOrderOpt;
   rows: Row[];
   bad: string[];
   outOfRange: number;
@@ -62,7 +64,7 @@ export interface AppState {
 }
 
 // Kunci sama dengan aplikasi lama supaya data di browser yang sama tetap terbaca.
-const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md2", sync: "rkp.sync", log: "rkp.log2" } as const;
+const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md2", dof: "rkp.dof", sync: "rkp.sync", log: "rkp.log2" } as const;
 
 let storeErr = false;
 function jget<T>(k: string, d: T): T {
@@ -107,6 +109,7 @@ export function initState(engine: Engine) {
     me: me && me.role ? me : { role: "admin", group: "A", name: "Admin Gudang" },
     v: saved.v ?? [], f: saved.f ?? [], at: saved.at ?? "", demo: !!saved.demo,
     md: jget<DupMode>(K.md, "newest"),
+    dof: jget<DateOrderOpt>(K.dof, "auto"),
     rows: [], bad: [], outOfRange: 0, checks: [], vi: [], fi: [],
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
@@ -126,7 +129,7 @@ export function initState(engine: Engine) {
 /** Hitung ulang hasil dari data dan mode foto ganda. */
 export function recalc() {
   if (S.v.length && S.f.length) {
-    const out = S.engine.reconcile({ vouchers: S.v, photos: S.f, mode: S.md });
+    const out = S.engine.reconcile({ vouchers: S.v, photos: S.f, mode: S.md, date_order: S.dof });
     S.rows = out.rows; S.bad = out.bad; S.outOfRange = out.out_of_range; S.checks = out.issues;
   } else {
     S.rows = []; S.bad = []; S.outOfRange = 0; S.checks = [];
@@ -195,6 +198,10 @@ export function resetData() {
   S.filters = defaultFilters();
   jset(K.data, { v: [], f: [] });
   toast("Data direset");
+}
+
+export function setDateOrder(dof: DateOrderOpt) {
+  S.dof = dof; jset(K.dof, dof); recalc(); S.pg = 1; notify();
 }
 
 export function setMode(md: DupMode) {

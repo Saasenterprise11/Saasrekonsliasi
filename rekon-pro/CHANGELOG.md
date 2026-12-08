@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 5.14.0 — 2026-12-08
+Diuji dengan laporan WMS dan tab REKAP yang asli.
+- **PIC timbang:** kini membaca kolom **Petugas Timbang** (mis. Wirja). Sebelumnya terbaca kolom pertama berawalan "PIC", yaitu *PIC Buat* (akun `produksi_la`), sehingga semua voucher menampilkan PIC yang sama.
+- **Format tanggal foto bisa dipilih** di menu Data: otomatis (disarankan), hari/bulan/tahun, atau bulan/hari/tahun. Sheet asli memakai hari/bulan/tahun (`10/01/2026` = 1 Oktober).
+- Tes regresi `rekapReal.test.ts` meniru struktur asli (blok RINGKASAN di kolom F:G, kolom tanpa judul, tanggal dd/mm/yyyy, nomor ganda `(1)`) dengan angka sintetis. Laporan WMS asli (95 voucher) terbaca 0 peringatan.
+
 ## 5.13.0 — 2026-12-08
 **Pembacaan foto: nama berantakan dan "foto terbaru menang" (ts-3, Rust identik).**
 - **Nama foto toleran:** `IMG_4033996.jpg`, `No 4033996 (2)`, `'4033996` kini terbaca (sebelumnya dianggap tidak terbaca karena tidak diawali angka). Deretan angka lain (tanggal-jam) diabaikan; dua nomor berbeda dalam satu nama ditolak agar tidak salah cocok. Laporan voucher WMS tetap ketat seperti v4.

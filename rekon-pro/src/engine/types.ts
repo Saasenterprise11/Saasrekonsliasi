@@ -2,6 +2,7 @@
 
 export type Status = "ok" | "no" | "cl" | "wl" | "ocr" | "or";
 /** newest: foto terbaru menang (disarankan); last: terakhir yang count-nya terbaca (v4); max: count terbesar. */
+export type DateOrderOpt = "auto" | "mdy" | "dmy";
 export type DupMode = "newest" | "last" | "max";
 
 export interface RawVoucher {
@@ -55,7 +56,7 @@ export interface ReconInput {
   photos: Photo[];
   mode: DupMode;
   /** Urutan tanggal bergaris miring pada waktu foto. Default "auto": disimpulkan dari data. */
-  date_order?: "auto" | "mdy" | "dmy";
+  date_order?: DateOrderOpt;
 }
 
 /** Satu baris hasil rekonsiliasi. `qty` null = foto tanpa voucher. */

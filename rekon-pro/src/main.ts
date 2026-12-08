@@ -3,7 +3,7 @@ import { loadEngine } from "./engine";
 import {
   S, initState, notify, setFilters, setMe, setMode, setQad, setRenderer, importPaste,
   importPhotoFile, importVoucherFile, loadDemoData, resetData, saveNote, toast,
-  SYNC_EVERY_MS, clearPending, compareNow, renderPending, setSync, syncNow,
+  SYNC_EVERY_MS, setDateOrder, clearPending, compareNow, renderPending, setSync, syncNow,
 } from "./state";
 import { parseSheetUrl } from "./sheetSync";
 import { currentShift, qadLocked, exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
@@ -172,6 +172,7 @@ const CHG: Record<string, (el: HTMLInputElement | HTMLSelectElement) => void> = 
   role: (el) => setMe({ role: el.value as "shift" | "spv" | "admin" }),
   mygroup: (el) => setMe({ group: el.value }),
   mode: (el) => setMode(el.value as "newest" | "last" | "max"),
+  dateorder: (el) => setDateOrder(el.value as "auto" | "dmy" | "mdy"),
   "file-v": (el) => { const f = (el as HTMLInputElement).files?.[0]; if (f) void importVoucherFile(f); el.value = ""; },
   "file-f": (el) => { const f = (el as HTMLInputElement).files?.[0]; if (f) void importPhotoFile(f); el.value = ""; },
   dt: (el) => { setFilters({ dt: el.value }); notify(); },

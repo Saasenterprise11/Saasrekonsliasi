@@ -22,7 +22,8 @@ export function ingestVouchers(js: Row0[], engine: Engine): VoucherResult {
   const K = {
     no: findKey(r0, /^no\s*voucher/i), tg: findKey(r0, /^tgl\s*voucher/i), sh: findKey(r0, /^shift/i),
     gr: findKey(r0, /^group/i), it: findKey(r0, /^nama\s*item/i), q: findKey(r0, /^qty/i),
-    mc: findKey(r0, /^mesin/i), lo: findKey(r0, /^no\s*lori/i), pic: findKey(r0, /^pic/i),
+    mc: findKey(r0, /^mesin/i), lo: findKey(r0, /^no\s*lori/i), // Ekspor WMS punya "PIC Buat" (akun pembuat), "PIC QA" dan "Petugas Timbang": yang dimaksud "PIC timbang" adalah petugas timbang.
+    pic: findKey(r0, /^petugas\s*timbang/i) ?? findKey(r0, /^pic\s*timbang/i) ?? findKey(r0, /^pic/i),
   };
   const miss = [!K.no && "No Voucher", !K.q && "Qty"].filter(Boolean) as string[];
   if (miss.length) {
