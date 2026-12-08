@@ -87,9 +87,7 @@ Hanya foto yang punya angka count yang bisa dipilih. Voucher dengan foto ganda d
 
 ### Nama foto dan foto ganda — mesin ts-3 / Rust
 
-**Membaca nomor voucher dari nama foto.** Laporan WMS tetap dibaca ketat seperti v4. Nama foto (dibuat manusia/kamera) dibaca dua tahap:
-1. Aturan v4: nama diawali 7 angka (spasi di depan diabaikan), contoh `4033996`, `4033996(1)`, `4033996.JPG`.
-2. Bila tahap 1 gagal: diambil satu-satunya deretan **tepat 7 angka** di mana pun dalam nama, contoh `IMG_4033996.jpg`, `No 4033996 (2)`, `'4033996`. Deretan yang lebih panjang atau pendek diabaikan (mis. `IMG_20261207_080500` bukan voucher). Bila ada dua nomor berbeda dalam satu nama (mis. `foto 4033007 dan 4033008`), nama itu dinyatakan tidak terbaca agar tidak salah cocok.
+**Membaca nomor voucher dari nama foto.** Aturan tetap (sama dengan v4): **7 angka dari depan** nama foto dicocokkan dengan nomor voucher WMS (spasi di depan diabaikan), contoh `4033996`, `4033996(1)`, `4033996_2026-12-08-141009`, `4033996.JPG`. Nama yang tidak diawali 7 angka (mis. `photo_2026-11-01_13-24-42`, `IMG_4033996.jpg`) tidak dicocokkan.
 Nama yang tetap tidak terbaca ditampilkan lengkap di menu Data ("N nama foto tidak terbaca") dan diabaikan.
 
 **Foto ganda (satu nomor voucher, beberapa foto/baris).** Tiga aturan, dipilih di menu Data:

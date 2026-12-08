@@ -17,7 +17,7 @@ describe("kasus v5 (tulisan tangan)", () => {
 describe("kunci nomor voucher", () => {
   it("voucher WMS tetap ketat seperti v4", () => { expect(vkey("V4033996")).toBeNull(); expect(vkey("4033996(1)")).toBe("4033996"); });
   it("nama foto toleran", () => {
-    expect(photoKey("IMG_4033996.jpg")).toBe("4033996");
+    expect(photoKey("IMG_4033996.jpg")).toBeNull(); // aturan: hanya 7 angka dari depan
     expect(photoKey("foto")).toBeNull();
     expect(photoKey("123")).toBeNull();
     expect(photoKey("A4033996B4033997")).toBeNull();

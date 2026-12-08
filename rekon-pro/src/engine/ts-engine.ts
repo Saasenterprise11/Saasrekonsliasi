@@ -28,7 +28,7 @@ function vkeyV4(raw: string): string | null {
  * (mis. IMG_4033996.jpg, No 4033996 (2), '4033996). Deretan lebih panjang/pendek diabaikan (mis. 20261207). Bila ada dua nomor
  * berbeda, dianggap tidak terbaca agar tidak salah cocok.
  */
-function vkeyLoose(s: string): string | null {
+export function vkeyLoose(s: string): string | null {
   let found: string | null = null;
   for (let i = 0; i < s.length;) {
     if (s[i] >= "0" && s[i] <= "9") {
@@ -46,10 +46,10 @@ export function vkey(n: unknown): string | null {
   return vkeyV4(String(n == null ? "" : n));
 }
 
-/** Nomor voucher dari NAMA FOTO (dibuat manusia/kamera, sering berantakan): v4 dulu, lalu pembaca toleran. */
+/** Nomor voucher dari NAMA FOTO: aturan tetap, 7 angka dari depan dicocokkan dengan no voucher WMS. */
 export function photoKey(n: unknown): string | null {
   const s = String(n == null ? "" : n);
-  return vkeyV4(s) ?? vkeyLoose(s);
+  return vkeyV4(s);
 }
 
 export type DateOrder = "mdy" | "dmy";

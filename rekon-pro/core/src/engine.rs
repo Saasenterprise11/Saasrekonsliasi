@@ -45,6 +45,7 @@ fn js_trim(s: &str) -> &str {
 /// "4033996(1)" -> 4033996, "23323 54" -> 2332354, "ABC123" -> None.
 /// Cadangan untuk nama foto yang ditolak v4: satu-satunya deretan TEPAT 7 angka di mana pun dalam nama.
 /// Dua nomor berbeda -> tidak terbaca (agar tidak salah cocok).
+#[allow(dead_code)]
 fn vkey_loose(raw: &str) -> Option<String> {
     let b = raw.as_bytes();
     let mut found: Option<&str> = None;
@@ -68,7 +69,7 @@ fn vkey_loose(raw: &str) -> Option<String> {
 
 /// Nomor voucher dari NAMA FOTO (dibuat manusia/kamera): v4 dulu, lalu pembaca toleran.
 pub fn photo_key(raw: &str) -> Option<String> {
-    vkey(raw).or_else(|| vkey_loose(raw))
+    vkey(raw)
 }
 
 pub fn vkey(raw: &str) -> Option<String> {

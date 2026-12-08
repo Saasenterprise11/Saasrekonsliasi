@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 5.3.1
+- Pencocokan foto kembali ketat: 7 angka dari depan nama foto = no voucher WMS (pembaca toleran dicabut di TS dan Rust; kasus fixture dihapus).
+
 ## 5.3.0 — Pemeriksaan data lanjutan
 - `src/quality.ts`: peringatan count 0 (Qty > 0), foto ganda dengan count berbeda (+ berapa yang berubah status bila count terbesar), selisih ekstrem (≥3× / ≤⅓), voucher difoto ≥4×; skor "Kualitas data" 0–100 di halaman Data. Tidak mengubah status rekonsiliasi (paritas Rust/TS aman).
 
