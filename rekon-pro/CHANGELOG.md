@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 5.3.2
+- Sinkron Sheet: bandingkan baris terbaca dengan "Total Foto" di ringkasan sheet; bila kurang dari 98% tampil peringatan di status, log, dan label "Data tidak lengkap".
+
 ## 5.3.1
 - Pencocokan foto kembali ketat: 7 angka dari depan nama foto = no voucher WMS (pembaca toleran dicabut di TS dan Rust; kasus fixture dihapus).
 

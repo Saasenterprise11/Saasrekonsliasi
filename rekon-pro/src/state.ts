@@ -4,7 +4,7 @@ import type { DateOrderOpt, DupMode, Engine, Issue, Photo, Row, Voucher } from "
 import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
 import { demoData } from "./demo";
 import { qualityIssues } from "./quality";
-import { type SyncFailure, SYNC_MESSAGES, csvToRows, firstBlankNameRow, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
+import { type SyncFailure, SYNC_MESSAGES, csvToRows, firstBlankNameRow, sheetTotal, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
 import { ingestPaste, ingestPhotoRows, ingestVouchers, readSheet } from "./ingest";
 
 export interface SyncState {
@@ -18,6 +18,7 @@ export interface SyncState {
   lastPhoto: string;    // waktu foto terakhir di rekap (apa adanya dari Sheet)
   verified: string;     // ISO waktu terakhir isi rekap terverifikasi (terbaca valid)
   via: "" | "export" | "gviz" | "gviz+tail" | "pub"; // jalur yang berhasil dipakai menarik CSV
+  expected: number;     // total foto menurut ringkasan di sheet (0 bila tak ada)
   blank: number;        // baris tanpa Nama Foto yang dilewati (tanda data tidak lengkap)
   recent: Capture[];    // 6 rekap terbaru di Sheet menurut waktu foto (terbaru di atas)
 }
@@ -115,7 +116,7 @@ export function initState(engine: Engine) {
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
-    sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", via: "", blank: 0, recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
+    sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", via: "", expected: 0, blank: 0, recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
     log: jget<ActEntry[]>(K.log, []).slice(-LOG_MAX),
   };
   logAct("SYSTEM", "mulai");
@@ -254,7 +255,7 @@ export const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1HUO0bY
 const saveSync = () => jset(K.sync, { url: S.sync.url, on: S.sync.on });
 
 export function setSync(patch: Partial<Pick<SyncState, "url" | "on">>) {
-  S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0, fresh: 0, lastPhoto: "", verified: "", via: "", blank: 0, recent: [] } : {}) };
+  S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0, fresh: 0, lastPhoto: "", verified: "", via: "", expected: 0, blank: 0, recent: [] } : {}) };
   if (patch.url !== undefined) logAct("SOURCE", patch.url ? "sheet terhubung" : "sheet diputus");
   saveSync();
 }
@@ -349,6 +350,7 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     logAct("VERIFY", `${ing.photos.length} foto ok · ${withTs} cap waktu`);
     const [nk, ck] = nameCountKeys(rowsIn[0]);
     const blankMain = rowsIn.filter((r) => String(r[nk] ?? "").trim() === "" && String(r[ck] ?? "").trim() !== "").length;
+    S.sync.expected = sheetTotal(rowsIn);
     S.sync.via = viaUsed; S.sync.blank = Math.max(0, blankMain - recovered);
     if (S.sync.blank > 0) logAct("WARN", `${S.sync.blank} baris tanpa nama dilewati`);
     lastNames = new Set(ing.photos.map((p) => p.n));

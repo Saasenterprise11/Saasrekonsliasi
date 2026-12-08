@@ -114,3 +114,13 @@ export function mergeTail(main: Row0[], tailCsv: string): { rows: Row0[]; recove
   }
   return { rows: main.concat(added), recovered: added.length };
 }
+
+/** Total foto menurut ringkasan di sheet ("Total Foto" lalu angkanya di sel sebelahnya, mis. 19.306); 0 bila tidak ada. */
+export function sheetTotal(rows: Row0[]): number {
+  for (const r of rows.slice(0, 15)) {
+    const v = Object.values(r).map((x) => String(x ?? "").trim());
+    const i = v.findIndex((x) => /^total foto$/i.test(x));
+    if (i >= 0) { const n = /^\d[\d.,\s]*$/.test(v[i + 1] ?? "") ? Number(v[i + 1].replace(/[.,\s]/g, "")) : 0; if (n > 0) return n; }
+  }
+  return 0;
+}

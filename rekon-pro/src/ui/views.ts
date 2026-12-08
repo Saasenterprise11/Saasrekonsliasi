@@ -102,7 +102,7 @@ const syncStatus = () => {
   if (sy.status === "loading") return `<span class="spin"></span>Menarik rekap foto…`;
   if (sy.status === "err") return `<span class="text-st-no">${esc(sy.err)}</span>`;
   if (!sy.url) return "";
-  return `Terhubung${sy.rows ? ` · ${fmt(sy.rows)} baris terbaca` : ""}${sy.on ? ` · otomatis tiap ${SYNC_EVERY_MS / 1000} detik` : " · refresh otomatis mati"}${syncClock() ? ` · terakhir ${syncClock()}` : ""}`;
+  return `Terhubung${sy.rows ? ` · ${fmt(sy.rows)} baris terbaca` : ""}${sy.expected > 0 && sy.rows < sy.expected * 0.98 ? ` ⚠ kurang, sheet mencatat ${fmt(sy.expected)}` : ""}${sy.on ? ` · otomatis tiap ${SYNC_EVERY_MS / 1000} detik` : " · refresh otomatis mati"}${syncClock() ? ` · terakhir ${syncClock()}` : ""}`;
 };
 
 const sheetBlock = () => `<section><h3 class="text-sm font-semibold">Dari Google Sheet (otomatis)</h3>
@@ -160,9 +160,10 @@ export const UIS = { log: false };
 export function activityLogView(): string {
   const sy = S.sync;
   const hm = (iso: string) => (iso ? new Date(iso).toLocaleTimeString("en-GB", { hour12: false }) : "--:--:--");
+  const short = sy.expected > 0 && sy.rows < sy.expected * 0.98;
   const stale = sy.verified ? Date.now() - Date.parse(sy.verified) > 60_000 : false;
   const state = !sy.url ? ["Belum terhubung", "bg-st-wl-bg text-st-wl"]
-    : sy.blank > 0 ? ["Data tidak lengkap", "bg-st-no-bg text-st-no"]
+    : sy.blank > 0 || short ? ["Data tidak lengkap", "bg-st-no-bg text-st-no"]
     : sy.status === "err" ? ["Gagal tarik data", "bg-st-no-bg text-st-no"]
     : !sy.verified ? ["Menunggu data", "bg-st-wl-bg text-st-wl"]
     : stale ? ["Terlambat", "bg-st-wl-bg text-st-wl"]
@@ -182,6 +183,7 @@ export function activityLogView(): string {
       <li>total <b>${sy.verified ? fmt(sy.rows) : "-"}</b> · baru <b class="${sy.fresh ? "term-ok" : ""}">${sy.verified ? fmt(sy.fresh) : "-"}</b></li>
       <li class="term-dim">terakhir ${esc(sy.lastPhoto || "-")}</li>
       <li class="term-dim">sync ${sy.verified ? `${hm(sy.verified)} · <span data-ago="${sy.verified}"></span>` : "belum"} · ${via} · b${typeof __BUILD__ === "string" ? esc(__BUILD__.replace(/^\d+-/, "")) : "dev"}</li>
+      ${short ? `<li class="term-err" role="alert">! terbaca ${fmt(sy.rows)} dari ${fmt(sy.expected)} foto di ringkasan sheet</li>` : ""}
       ${sy.blank > 0 ? `<li class="term-err" role="alert">! ${fmt(sy.blank)} baris nama kosong, data belum lengkap</li>` : ""}
       <li class="term-dim">────────────────────</li>
       ${lines || `<li class="term-dim">(belum ada aktivitas)</li>`}

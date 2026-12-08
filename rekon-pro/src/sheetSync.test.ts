@@ -92,3 +92,11 @@ describe("ekor Sheet: pulihkan nama bercap waktu yang dikosongkan gviz", () => {
     expect(mergeTail(main, "<!doctype html><html>").recovered).toBe(0);
   });
 });
+
+import { sheetTotal as _st, csvToRows as _c2r } from "./sheetSync";
+describe("sheetTotal", () => {
+  it("membaca Total Foto dari ringkasan", () => {
+    expect(_st(_c2r("Nama Foto,Total Count,Tanggal Foto,Folder,,RINGKASAN,\n,,,,,Total Foto,\"19.306\"\n,,,,,Total Count,3.647.369"))).toBe(19306);
+    expect(_st(_c2r("Nama Foto,Total Count\n4033968,160"))).toBe(0);
+  });
+});
