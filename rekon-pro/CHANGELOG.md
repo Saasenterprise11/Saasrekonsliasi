@@ -73,6 +73,12 @@ Redesain "lembar kerja gudang" (audit ala unslop → arah → perbaikan bertahap
 - Refresh otomatis tidak menimpa data contoh. Pengaturan (link, on/off) tersimpan di perangkat.
 - Tes: `src/sheetSync.test.ts` (9), `tools/e2e-sheet-sync.py`.
 
+## 5.7.2 — 2026-12-07
+- **Monitor "Rekap masuk?" diperbaiki**: perangkat baru memuat data contoh, dan sinkron otomatis dulu dilewati saat mode contoh sehingga monitor terus "Menunggu data". Kini Sheet tetap dipantau (data contoh tidak ditimpa); status, total, baru, dan cek terakhir hidup sejak awal.
+- Ringkasan monitor menampilkan total · baru · "cek N dtk lalu" dan 2–3 rekap terbaru (no voucher · qty · waktu) tanpa perlu dibuka; log lengkap tetap bisa dibuka.
+- "Baru" dihitung dari tarikan sukses sebelumnya, juga saat belum ada data.
+- Tes: `tools/e2e-monitor.py` (Sheet tiruan: awal → data baru → gagal → pulih).
+
 ## 5.7.1 — 2026-12-07
 - Tab Rekap QAD kini fokus: hanya judul singkat + isian QAD (tanpa tombol Compare, log, KPI, dan filter dari tab lain). QAD tidak lagi terpengaruh filter tersembunyi.
 - Log "Rekap masuk?" dilipat jadi satu baris (status + total · baru); ketuk untuk melihat log lengkap. Daftar tugas naik ke atas layar ponsel.

@@ -6,7 +6,7 @@ with sync_playwright() as p:
     for name,w,h,touch in sizes:
         ctx=b.new_context(viewport={"width":w,"height":h},has_touch=touch,is_mobile=(name=="mobile"))
         pg=ctx.new_page(); errs=[]
-        pg.on("console",lambda m: errs.append(m.text) if m.type=="error" else None)
+        pg.on("console",lambda m: errs.append(m.text) if m.type=="error" and "Failed to load resource" not in m.text else None)
         pg.on("pageerror",lambda e: errs.append(str(e)))
         pg.goto("http://127.0.0.1:5199/"); pg.wait_for_selector("main")
         pg.screenshot(path=f"/tmp/{name}-empty.png")

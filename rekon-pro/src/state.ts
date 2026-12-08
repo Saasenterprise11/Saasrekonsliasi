@@ -273,6 +273,8 @@ async function fetchSheetCsv(ref: NonNullable<ReturnType<typeof parseSheetUrl>>)
 }
 
 let syncing = false;
+/** Nama foto pada tarikan sukses terakhir: dasar hitung "baru" saat data belum dimuat/mode contoh. */
+let lastNames: Set<string> | null = null;
 /** Ada perubahan data yang belum digambar karena pengguna sedang mengetik/membuka detail. */
 export let renderPending = false;
 export const clearPending = () => { renderPending = false; };
@@ -287,11 +289,12 @@ export interface SyncOpts {
 /** Tarik rekap foto dari Google Sheet, hitung ulang hanya bila isinya berubah. */
 export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "error" | "skipped"> {
   const ref = parseSheetUrl(S.sync.url);
-  if (!ref || syncing || (o.auto && S.demo)) return "skipped";
+  if (!ref || syncing) return "skipped";
   syncing = true;
   if (!o.auto) { S.sync.status = "loading"; notify(); }
   const before = new Set(S.f.map((p) => p.n));
   const hadBefore = !S.demo && before.size > 0;
+  const base = hadBefore ? before : lastNames; // pembanding "baru"
   try {
     const { text, via } = await fetchSheetCsv(ref);
     const rowsIn = csvToRows(text);
@@ -321,7 +324,7 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     }
     S.sync.status = "ok"; S.sync.err = ""; S.sync.last = new Date().toISOString(); S.sync.rows = ing.photos.length;
     // Record baru = nama foto yang belum ada pada tarikan sebelumnya (pemuatan pertama tidak dihitung "baru")
-    const fresh = hadBefore ? ing.photos.filter((p) => !before.has(p.n)).length : 0;
+    const fresh = base ? ing.photos.filter((p) => !base.has(p.n)).length : 0;
     S.sync.fresh = fresh; S.sync.verified = S.sync.last;
     // 6 data terbaru menurut WAKTU FOTO (urutan baris Sheet tidak urut waktu, format tanggal bisa bercampur)
     const cap = (p: { n: string; c: number | null; t: string }): Capture => ({ no: /^\d{7}/.exec(String(p.n).trim())?.[0] ?? String(p.n).trim().slice(0, 7), qty: p.c, t: p.t });
@@ -330,7 +333,7 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     S.sync.recent = newest.map(cap);
     // log: data terbaru paling atas (dicatat dari yang lama ke baru), tanpa mengulang data yang sudah tercatat
     for (const x of [...newest].reverse()) {
-      if (hadBefore && before.has(x.n)) continue;
+      if (base && base.has(x.n)) continue;
       const c = cap(x), m = `${c.no} qty ${c.qty ?? "gagal"} ${c.t.replace(/\/20\d\d/, "")}`.trim();
       if (!S.log.some((e) => e.k === "DATA" && e.m === m)) logAct("DATA", m);
     }
@@ -340,6 +343,9 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     const blankMain = rowsIn.filter((r) => String(r[nk] ?? "").trim() === "" && String(r[ck] ?? "").trim() !== "").length;
     S.sync.via = viaUsed; S.sync.blank = Math.max(0, blankMain - recovered);
     if (S.sync.blank > 0) logAct("WARN", `${S.sync.blank} baris tanpa nama dilewati`);
+    lastNames = new Set(ing.photos.map((p) => p.n));
+    // Mode contoh + pemicu otomatis: hanya perbarui monitor, jangan menimpa data contoh.
+    if (S.demo && o.auto) { logAct("SYNC", fresh ? `+${fresh} data baru (total ${ing.photos.length})` : "rekap terpantau, data contoh tidak ditimpa"); return "same"; }
     const same = !S.demo && JSON.stringify(ing.photos) === JSON.stringify(S.f);
     if (same) { logAct("SYNC", "tidak ada data baru"); return "same"; }
     logAct("SYNC", hadBefore ? `+${fresh} data baru (total ${ing.photos.length})` : `data awal ${ing.photos.length} foto`);
