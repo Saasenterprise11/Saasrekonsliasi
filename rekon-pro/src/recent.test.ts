@@ -29,3 +29,19 @@ describe("6 data terbaru dengan format tanggal bercampur", () => {
     expect(photoTimeKey(data[10], NOW)).toBe(20261112 * 1_000_000 + 90000);  // 12 Nov 2026
   });
 });
+
+import { uniquePhotoCount } from "./recent";
+describe("total foto = nomor voucher unik", () => {
+  it("foto ganda dengan angka depan sama dihitung satu", () => {
+    const photos = [
+      P("2220001_2026-12-08-010101", 10, "08/12/2026 1:01"),
+      P("2220001_2026-12-08-010150", 10, "08/12/2026 1:01"),   // foto kedua voucher yang sama
+      P("4051550", 0, "07/12/2026 23:44"),
+      P("4051550(1)", 0, "07/12/2026 23:45"),
+      P("4051550_2026-12-07-234500", 60, "07/12/2026 23:45"),
+      P("4051602", 21, "08/12/2026 2:45"),
+      P("abc", 5, "08/12/2026 3:00"),                          // tanpa 7 angka: tidak dihitung
+    ];
+    expect(uniquePhotoCount(photos)).toBe(3);
+  });
+});

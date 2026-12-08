@@ -1,4 +1,4 @@
-import { vtk } from "./engine/ts-engine";
+import { photoKey, vtk } from "./engine/ts-engine";
 import type { Photo } from "./engine/types";
 
 const RE_NAME_TS = /_(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})(\d{2})/;
@@ -31,4 +31,18 @@ export function newestPhotos(photos: Photo[], n = 6, now: Date = new Date()): Ph
     .sort((a, b) => b.k - a.k || b.i - a.i)
     .slice(0, n)
     .map((x) => x.p);
+}
+
+const uniqMemo = new WeakMap<Photo[], number>();
+/**
+ * Jumlah foto menurut nomor voucher (7 angka depan nama foto): beberapa foto dengan angka depan yang sama
+ * (foto ganda, "4051550(1)", "4051550_2026-...") dihitung SATU. Dipakai untuk membandingkan total foto dengan total voucher.
+ */
+export function uniquePhotoCount(photos: Photo[]): number {
+  const hit = uniqMemo.get(photos);
+  if (hit !== undefined) return hit;
+  const set = new Set<string>();
+  for (const p of photos) { const k = photoKey(p.n); if (k) set.add(k); }
+  uniqMemo.set(photos, set.size);
+  return set.size;
 }

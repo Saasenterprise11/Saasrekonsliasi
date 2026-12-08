@@ -1,4 +1,5 @@
 /** Tampilan sebagai string HTML (Tailwind). Semua teks dari data di-escape. */
+import { uniquePhotoCount } from "../recent";
 import type { Issue, Row, Status } from "../engine/types";
 import { dataScore } from "../quality";
 import {
@@ -180,7 +181,7 @@ export function activityLogView(): string {
       ${sy.recent.length ? `<span class="mt-2 grid gap-0.5 font-mono text-xs text-ink-2">${sy.recent.slice(0, 3).map((c, i) => `<span class="flex justify-between gap-3${i === 2 ? " max-sm:hidden" : ""}"><span>${esc(c.no)} · qty ${c.qty ?? "gagal"}</span><span class="text-muted">${esc(c.t.replace(/\/20\d\d/, ""))}</span></span>`).join("")}</span>` : ""}</summary>
     <div class="px-4 pb-4"><ul class="term" aria-live="polite" aria-label="Log terminal">
       <li class="term-dim">$ tail -f rekap.log <span class="term-dim" data-clock aria-hidden="true"></span></li>
-      <li>total <b>${sy.verified ? fmt(sy.rows) : "-"}</b> · baru <b class="${sy.fresh ? "term-ok" : ""}">${sy.verified ? fmt(sy.fresh) : "-"}</b></li>
+      <li>total <b>${sy.verified ? fmt(sy.rows) : "-"}</b> · foto unik <b>${sy.verified ? fmt(uniquePhotoCount(S.f)) : "-"}</b> · baru <b class="${sy.fresh ? "term-ok" : ""}">${sy.verified ? fmt(sy.fresh) : "-"}</b></li>
       <li class="term-dim">terakhir ${esc(sy.lastPhoto || "-")}</li>
       <li class="term-dim">sync ${sy.verified ? `${hm(sy.verified)} · <span data-ago="${sy.verified}"></span>` : "belum"} · ${via} · b${typeof __BUILD__ === "string" ? esc(__BUILD__.replace(/^\d+-/, "")) : "dev"}</li>
       ${short ? `<li class="term-err" role="alert">! terbaca ${fmt(sy.rows)} dari ${fmt(sy.expected)} foto di ringkasan sheet</li>` : ""}
@@ -216,7 +217,7 @@ export function homeView(): string {
   }
 
   if (me.role !== "shift") h += `<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">${S.demo ? `<span class="badge bg-st-wl-bg text-st-wl">DATA CONTOH</span><span class="text-muted">Bukan data asli.</span>` : `<span class="badge bg-st-ok-bg text-st-ok">Data aktif</span>`}
-    <span class="tnum text-muted">${fmt(S.v.length)} voucher · ${fmt(S.f.length)} foto${S.at ? ` · dimuat ${fDT(S.at)}` : ""}</span>${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0) ? `<a href="#/data" class="badge hit bg-st-wl-bg text-st-wl" title="Lihat penjelasan dan solusinya">${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0)} peringatan data</a>` : ""}${S.sync.url ? `<span class="flex items-center gap-1.5 text-xs text-muted">· Google Sheet: ${syncStatus()}</span>` : isLead(me) ? `<a class="hit text-xs font-medium text-brand" href="#/data">· Hubungkan Google Sheet</a>` : ""}</div>`;
+    <span class="tnum text-muted">${fmt(S.v.length)} voucher · ${fmt(uniquePhotoCount(S.f))} foto${S.at ? ` · dimuat ${fDT(S.at)}` : ""}</span>${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0) ? `<a href="#/data" class="badge hit bg-st-wl-bg text-st-wl" title="Lihat penjelasan dan solusinya">${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0)} peringatan data</a>` : ""}${S.sync.url ? `<span class="flex items-center gap-1.5 text-xs text-muted">· Google Sheet: ${syncStatus()}</span>` : isLead(me) ? `<a class="hit text-xs font-medium text-brand" href="#/data">· Hubungkan Google Sheet</a>` : ""}</div>`;
   // KPI: satu strip, bukan empat kartu
   const K = kpis(rows, me, f, notes);
   const kpi = (label: string, val: string, sub: string, k = "", extra = "", cls = "") => {
