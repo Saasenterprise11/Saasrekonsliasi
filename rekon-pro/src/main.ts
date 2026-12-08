@@ -4,10 +4,20 @@ import {
   S, initState, notify, setFilters, setMe, setMode, setQad, setRenderer, importPaste,
   importPhotoFile, importVoucherFile, loadDemoData, resetData, saveNote, toast,
 } from "./state";
-import { exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
+import { exportMatrix, inScope, loriTsv, qadRecap, tableRows, toCsv, toTsv, type SortKey } from "./domain";
 import { dataView, drawerView, homeView, shell, skeletonView, tableView, toastView } from "./ui/views";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel);
+
+let dlgOk: (() => void) | null = null;
+function ask(title: string, body: string, ok: string, fn: () => void) {
+  dlgOk = fn;
+  document.getElementById("dlg")?.remove();
+  document.body.insertAdjacentHTML("beforeend", `<div id="dlg" class="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-4 sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="dlgT"><div class="card w-full max-w-sm p-5"><h3 id="dlgT" class="text-base font-semibold">${title}</h3><p class="mt-1 text-sm text-ink-2">${body}</p><div class="mt-5 grid grid-cols-2 gap-2"><button class="btn h-12" data-act="dlg-no">Batal</button><button class="btn btn-primary h-12" data-act="dlg-ok" autofocus>${ok}</button></div></div></div>`);
+  (document.querySelector("#dlg [data-act=dlg-no]") as HTMLElement).focus();
+}
+function closeDlg() { document.getElementById("dlg")?.remove(); dlgOk = null; }
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDlg(); });
 
 function mount() {
   document.body.innerHTML = `<div id="app"></div><div id="scrim" class="fixed inset-0 z-40 bg-black/40" data-act="close"></div>
@@ -72,7 +82,14 @@ const scrollToList = () => setTimeout(() => $("#vList")?.scrollIntoView({ behavi
 type Handler = (el: HTMLElement) => void | Promise<void>;
 const ACT: Record<string, Handler> = {
   demo: () => { loadDemoData(); notify(); },
-  reset: () => { if (confirm("Reset data voucher & foto?\nData yang dimuat di perangkat ini akan dihapus. Catatan tetap tersimpan.")) { resetData(); notify(); } },
+  reset: () => ask("Reset data voucher & foto?", "Data yang dimuat di perangkat ini akan dihapus. Catatan tetap tersimpan.", "Ya, reset", () => { resetData(); notify(); toast("Data direset"); }),
+  "dlg-ok": () => { const f = dlgOk; closeDlg(); f?.(); },
+  "dlg-no": () => closeDlg(),
+  qadfill: () => {
+    const q = qadRecap(S.rows, S.me, S.filters, S.qad).filter((o) => !o.qad);
+    q.forEach((o) => setQad(o.key, String(o.wms)));
+    notify(); toast(`${q.length} Qty QAD diisi sama dengan WMS`);
+  },
   paste: () => importPaste($<HTMLTextAreaElement>("#paste")?.value ?? ""),
   vtab: (el) => { S.tab = (el.dataset.k as "list" | "sum" | "qad") ?? "list"; notify(); },
   st: (el) => { setFilters({ st: S.filters.st === el.dataset.k ? "all" : String(el.dataset.k) }); S.tab = "list"; notify(); },
@@ -114,7 +131,7 @@ const ACT: Record<string, Handler> = {
   lori: async () => {
     const a = S.rows.filter((r) => r.st === "no" && inScope(r, S.me, S.filters, true));
     if (!a.length) return toast("Semua lori pada filter ini sudah ada fotonya");
-    toast((await copyText(loriTsv(a))) ? `${a.length} lori tanpa foto disalin` : "Gagal menyalin", "ok");
+    { const ok = await copyText(loriTsv(a)); toast(ok ? `${a.length} lori tanpa foto disalin` : "Gagal menyalin. Coba lagi", ok ? "ok" : "warn"); }
   },
   copy: async () => { toast((await copyText(toTsv(exportMatrix(list(), S.notes)))) ? "Hasil disalin, tempel ke Google Sheet / Excel" : "Gagal menyalin"); },
   csv: () => { const m = exportMatrix(list(), S.notes); download("rekon-voucher-foto.csv", toCsv(m), "text/csv;charset=utf-8"); toast(`${m.length - 1} baris diekspor`); },
@@ -123,6 +140,7 @@ const ACT: Record<string, Handler> = {
 const CHG: Record<string, (el: HTMLInputElement | HTMLSelectElement) => void> = {
   role: (el) => setMe({ role: el.value as "shift" | "spv" | "admin" }),
   mygroup: (el) => setMe({ group: el.value }),
+  reason: (el) => { const n = document.getElementById("note") as HTMLTextAreaElement | null; if (n && el.value) { n.value = n.value ? `${n.value.trim()}. ${el.value}` : el.value; n.focus(); } el.value = ""; },
   mode: (el) => setMode(el.value as "last" | "max"),
   "file-v": (el) => { const f = (el as HTMLInputElement).files?.[0]; if (f) void importVoucherFile(f); el.value = ""; },
   "file-f": (el) => { const f = (el as HTMLInputElement).files?.[0]; if (f) void importPhotoFile(f); el.value = ""; },

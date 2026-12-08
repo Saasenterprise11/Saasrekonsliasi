@@ -23,3 +23,5 @@
 
 ## Keamanan
 Token GitHub pernah ditempel di chat: wajib dicabut. Jangan commit `.env` / service-role key.
+
+- 5.2.0: UX operator mobile/tablet selesai (filter lipat, alasan cepat, isi QAD otomatis, dialog konfirmasi). Diuji: 64 unit, e2e desktop 26, mobile/tablet 20, operator 10.

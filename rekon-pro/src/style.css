@@ -122,3 +122,14 @@
 .spin { width: 1rem; height: 1rem; border: 2px solid var(--line-strong); border-top-color: var(--brand); border-radius: 50%; animation: spin 0.7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .skel, .spin { animation: none; } }
+
+/* Operator-friendly: bigger text on touch devices, compact header in landscape phones */
+@media (pointer: coarse) {
+  body { font-size: 16px; }
+  td, th, [class*="text-[13px]"] { font-size: 15px; }
+  .text-xs, .badge { font-size: 13px; }
+  summary.btn { min-height: 48px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  header.sticky { position: static; }
+}

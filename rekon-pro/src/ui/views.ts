@@ -164,12 +164,14 @@ export function homeView(): string {
   if (f.q) chips.push(["q", "Cari " + f.q]);
   const anyFilter = chips.length > 0 || f.dt !== "all" || f.gr !== "all" || f.sh !== "all";
   const sel = "inp w-full sm:w-auto";
-  h += `<div class="mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+  const nF = chips.length;
+  h += `<details class="mb-3 sm:hidden" ${nF ? "open" : ""}><summary class="btn w-full justify-between">Filter${nF ? ` <span class="badge bg-st-ok-bg text-st-ok">${nF} aktif</span>` : ""}</summary><div class="mt-2">${filterBody()}</div></details><div class="mb-3 hidden sm:block">${filterBody()}</div>`;
+  function filterBody(): string { return `<div class="mb-1 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
     <select class="${sel} col-span-2 sm:col-span-1" data-chg="dt" aria-label="Tanggal"><option value="all">Semua tanggal</option>${ds.map((d) => `<option value="${esc(d)}"${d === f.dt ? " selected" : ""}>${fD(d)}</option>`).join("")}</select>
     ${isLead(me) ? `<select class="${sel}" data-chg="gr" aria-label="Grup"><option value="all">Semua grup</option>${GROUPS.map((g) => `<option value="${g}"${g === f.gr ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : ""}
     <select class="${sel}" data-chg="sh" aria-label="Shift"><option value="all">Semua shift</option>${shs.map((s) => `<option value="${esc(s)}"${s === f.sh ? " selected" : ""}>Shift ${esc(s)}</option>`).join("")}</select>
     ${chips.map(([k, l]) => `<button class="col-span-2 rounded-md border border-line bg-surface px-2 py-1 text-xs hover:bg-hover sm:col-span-1" data-act="clear" data-k="${k}" aria-label="Hapus filter ${esc(l)}">${esc(l)} ✕</button>`).join("")}
-    ${anyFilter ? `<button class="btn btn-sm col-span-2 sm:col-span-1" data-act="clear" data-k="all">Reset semua</button>` : ""}</div>`;
+    ${anyFilter ? `<button class="btn btn-sm col-span-2 sm:col-span-1" data-act="clear" data-k="all">Reset semua</button>` : ""}</div>`; }
 
   const VT: [string, string][] = [["list", "Daftar voucher"], ["sum", "Ringkasan"], ["qad", "Rekap QAD"]];
   h += `<nav class="mb-4 flex gap-1 overflow-x-auto border-b border-line" aria-label="Tampilan">${VT.map(([k, l]) => `<button class="tap -mb-px h-10 shrink-0 border-b-2 px-3 text-[13px] ${S.tab === k ? "border-brand font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}" data-act="vtab" data-k="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</nav>`;
@@ -230,7 +232,8 @@ function qadView(): string {
   const qadInput = (o: (typeof qr)[number], cls: string) => isLead(me)
     ? `<input class="inp num text-right ${cls}" inputmode="numeric" data-qad="${esc(o.key)}" value="${esc(o.qad)}" placeholder="isi QAD" aria-label="Qty QAD ${esc(o.key)}">`
     : `<span class="num">${o.qad ? fmt(+o.qad) : "–"}</span>`;
-  return `<section class="card overflow-hidden"><div class="border-b border-line px-4 py-2.5"><h3 class="text-sm font-semibold">Rekap per tanggal &amp; shift</h3><p class="text-xs text-muted">Status OK bila Qty WMS, Counthings, dan QAD sama.${isLead(me) ? "" : " Qty QAD diisi oleh Supervisor atau Admin."}</p></div>
+  const emptyQ = qr.filter((o) => !o.qad).length;
+  return `<section class="card overflow-hidden"><div class="border-b border-line px-4 py-2.5"><div class="flex items-center justify-between gap-2"><h3 class="text-sm font-semibold">Rekap per tanggal &amp; shift</h3>${isLead(me) && emptyQ ? `<button class="btn btn-sm" data-act="qadfill">Isi ${emptyQ} kosong = WMS</button>` : ""}</div><p class="text-xs text-muted">Status OK bila Qty WMS, Counthings, dan QAD sama.${isLead(me) ? "" : " Qty QAD diisi oleh Supervisor atau Admin."}</p></div>
     <div class="hidden overflow-x-auto md:block"><table class="w-full"><thead><tr><th>Tanggal</th><th>Shift</th><th class="text-right">Qty WMS</th><th class="text-right">Qty Counthings</th><th class="text-right">Qty QAD</th><th class="text-right">Abnormal</th><th>Status</th></tr></thead><tbody>
     ${qr.map((o) => `<tr><td class="whitespace-nowrap font-medium">${fD(o.tgl)}</td><td>${esc(o.sh)}</td><td class="num text-right">${fmt(o.wms)}</td><td class="num text-right">${fmt(o.cnt)}</td>
       <td class="text-right">${qadInput(o, "w-28")}</td>
@@ -286,9 +289,10 @@ export function drawerView(): string {
     ${r.dup ? `<p class="mt-3 text-sm text-muted">Foto ganda ×${r.n} (count: ${esc(r.dup)}), dihitung 1.</p>` : ""}
     <div class="mt-4 flex gap-3 rounded-lg border p-3 text-sm ${tone}">${icon(r.st === "ok" ? "check" : "info", "mt-0.5")}<div class="text-ink"><b>${esc(STATUS_HELP[r.st][0])}</b><div class="mt-1 text-ink-2">${r.st === "ok" ? esc(STATUS_HELP[r.st][1]) : "<b>Tindakan:</b> " + esc(STATUS_HELP[r.st][1])}</div></div></div>
     <label class="mt-4 block text-sm font-medium" for="note">Catatan / penjelasan selisih</label>
+    <select class="inp mt-1 block w-full" data-chg="reason" aria-label="Alasan umum"><option value="">Pilih alasan cepat…</option>${["Foto diulang", "Voucher dikoreksi", "Qty salah hitung", "Lori belum difoto", "Salah shift / tanggal"].map((x) => `<option>${x}</option>`).join("")}</select>
     <textarea id="note" rows="3" class="inp mt-1 block h-auto w-full py-2" placeholder="Mis. foto diulang, voucher dikoreksi, dll.">${esc(n.note || "")}</textarea>
     ${n.by ? `<p class="mt-1 text-xs text-muted">Terakhir oleh ${esc(n.by)} · ${fDT(n.at || "")}</p>` : ""}</div>
-  <div class="safe-b grid gap-2 border-t border-line px-4 pt-4"><button class="btn btn-primary h-10" data-act="save-next">Simpan &amp; berikutnya</button><div class="grid grid-cols-2 gap-2"><button class="btn h-10" data-act="save">Simpan</button>${isLead(S.me) && r.st !== "ok" ? `<button class="btn h-10" data-act="done">${isDone(r, S.notes) ? "Buka kembali" : "Sudah dicek ›"}</button>` : ""}</div></div>`;
+  <div class="safe-b grid gap-2 border-t border-line px-4 pt-4"><button class="btn btn-primary h-12 text-base" data-act="save-next">Simpan &amp; berikutnya</button><div class="grid grid-cols-2 gap-2"><button class="btn h-12" data-act="save">Simpan</button>${isLead(S.me) && r.st !== "ok" ? `<button class="btn h-12" data-act="done">${isDone(r, S.notes) ? "Buka kembali" : "Sudah dicek ›"}</button>` : ""}</div></div>`;
 }
 
 export function toastView(): string {

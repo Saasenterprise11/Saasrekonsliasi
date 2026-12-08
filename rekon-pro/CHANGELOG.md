@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 5.2.0 — Mobile/tablet operator UX
+- Filter ponsel dilipat dalam satu tombol "Filter" (menampilkan jumlah aktif); desktop/tablet tetap baris.
+- Panel detail: dropdown "alasan cepat" mengisi catatan otomatis; tombol simpan lebih besar (48px).
+- Rekap QAD: tombol "Isi N kosong = WMS" (Supervisor/Admin) mengisi otomatis.
+- Dialog konfirmasi sendiri (menggantikan confirm() bawaan) untuk Reset data; pesan gagal bertipe peringatan.
+- Perangkat sentuh: teks dasar 16px, tabel 15px; landscape ponsel: header tidak sticky.
+- Tes baru: tools/e2e-operator.cjs.
+
 ## 5.1.0 — 2026-12-07
 - Desain ulang UI ke gaya enterprise yang datar: tanpa gradasi, bayangan, dan ikon dekoratif.
 - Kerangka aplikasi: sidebar (≥1024px), bar atas + menu (tablet), bar atas + tab bawah (ponsel).
