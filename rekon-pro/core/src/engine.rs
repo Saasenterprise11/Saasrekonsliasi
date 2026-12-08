@@ -43,6 +43,34 @@ fn js_trim(s: &str) -> &str {
 
 /// 7 angka dari depan; spasi biasa dan NBSP diabaikan, karakter lain menghentikan.
 /// "4033996(1)" -> 4033996, "23323 54" -> 2332354, "ABC123" -> None.
+/// Cadangan untuk nama foto yang ditolak v4: satu-satunya deretan TEPAT 7 angka di mana pun dalam nama.
+/// Dua nomor berbeda -> tidak terbaca (agar tidak salah cocok).
+fn vkey_loose(raw: &str) -> Option<String> {
+    let b = raw.as_bytes();
+    let mut found: Option<&str> = None;
+    let mut i = 0;
+    while i < b.len() {
+        if b[i].is_ascii_digit() {
+            let mut j = i;
+            while j < b.len() && b[j].is_ascii_digit() { j += 1; }
+            if j - i == 7 {
+                let r = &raw[i..j];
+                if let Some(f) = found { if f != r { return None; } }
+                found = Some(r);
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    found.map(|x| x.to_string())
+}
+
+/// Nomor voucher dari NAMA FOTO (dibuat manusia/kamera): v4 dulu, lalu pembaca toleran.
+pub fn photo_key(raw: &str) -> Option<String> {
+    vkey(raw).or_else(|| vkey_loose(raw))
+}
+
 pub fn vkey(raw: &str) -> Option<String> {
     let mut d = String::with_capacity(7);
     for c in js_trim(raw).chars() {
@@ -83,22 +111,137 @@ pub fn vpc(v: &Value) -> Option<i64> {
     }
 }
 
-fn time_re() -> &'static Regex {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DateOrder { Mdy, Dmy }
+
+/// none: tak ada tanggal bergaris miring; clear: urutan terbukti dari data; ambiguous: semua <= 12 (ditebak); mixed: bukti bertentangan.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum OrderState { None, Clear, Ambiguous, Mixed }
+
+fn re_iso() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"([0-9]+)[^0-9]([0-9]+)[^0-9]([0-9]{4})[^0-9]+([0-9]+):([0-9]+)").unwrap()
+        Regex::new(r"(?:^|[^0-9])([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:[T\s]+([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?)?").unwrap()
     })
 }
 
-/// Kunci urut waktu foto: format `bulan/hari/tahun jam:menit`. 0 bila tak terbaca.
-pub fn vtk(t: &str) -> f64 {
-    match time_re().captures(t) {
-        None => 0.0,
-        Some(c) => {
-            let g = |i: usize| c[i].parse::<f64>().unwrap_or(0.0);
-            (((g(3) * 100.0 + g(1)) * 100.0 + g(2)) * 10000.0) + g(4) * 100.0 + g(5)
+fn re_slash() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"([0-9]+)[^0-9]([0-9]+)[^0-9]([0-9]{4})(?:[^0-9]+([0-9]{1,2})[:.]([0-9]{2})(?:[:.]([0-9]{2}))?\s*([AaPp][Mm])?)?").unwrap()
+    })
+}
+
+/// Bulan berbentuk nama (Indonesia/Inggris): "7 Des 2026 08:05", "07-Okt-2026", "Rabu, 7 Desember 2026 8.05 PM".
+fn re_text() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"([0-9]{1,2})[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+([0-9]{4})(?:[^0-9]+([0-9]{1,2})[:.]([0-9]{2})(?:[:.]([0-9]{2}))?\s*([AaPp][Mm])?)?").unwrap()
+    })
+}
+
+fn month_num(name: &str) -> Option<i64> {
+    let k: String = name.chars().take(3).collect::<String>().to_ascii_lowercase();
+    Some(match k.as_str() {
+        "jan" => 1, "feb" => 2, "mar" => 3, "apr" => 4, "mei" | "may" => 5, "jun" => 6, "jul" => 7,
+        "agu" | "agt" | "aug" => 8, "sep" => 9, "okt" | "oct" => 10, "nov" => 11, "des" | "dec" => 12,
+        _ => return None,
+    })
+}
+
+fn is_serial_text(s: &str) -> bool {
+    let mut parts = s.splitn(2, '.');
+    let int = parts.next().unwrap_or("");
+    let frac = parts.next();
+    !int.is_empty()
+        && int.bytes().all(|b| b.is_ascii_digit())
+        && frac.map_or(true, |f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()))
+}
+
+struct Parts { y: i64, m: i64, d: i64, hh: i64, mi: i64, ss: i64 }
+
+/// Nomor seri Excel (hari sejak 1899-12-30) -> tanggal-jam, aljabar bilangan bulat (bebas zona waktu).
+fn from_serial(v: f64) -> Parts {
+    let days = v.floor();
+    let mut secs = ((v - days) * 86400.0).round() as i64;
+    let mut z = days as i64 - 25569 + 719468;
+    if secs >= 86400 { secs -= 86400; z += 1; }
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    Parts { y: yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d, hh: secs / 3600, mi: (secs % 3600) / 60, ss: secs % 60 }
+}
+
+fn parse_time(t: &str, order: DateOrder) -> Option<Parts> {
+    let s = t.trim();
+    if s.is_empty() { return None; }
+    let num = |c: &regex::Captures, i: usize| c.get(i).map_or(0_i64, |m| m.as_str().parse::<i64>().unwrap_or(0));
+    let p = if is_serial_text(s) {
+        let v: f64 = s.parse().ok()?;
+        if (20000.0..80000.0).contains(&v) { from_serial(v) } else { return None; }
+    } else if let Some(c) = re_iso().captures(s) {
+        Parts { y: num(&c, 1), m: num(&c, 2), d: num(&c, 3), hh: num(&c, 4), mi: num(&c, 5), ss: num(&c, 6) }
+    } else if let Some(c) = re_text().captures(s) {
+        let mut hh = num(&c, 4);
+        if let Some(ap) = c.get(7) {
+            if hh < 1 || hh > 12 { return None; }
+            let pm = ap.as_str().eq_ignore_ascii_case("pm");
+            if pm && hh < 12 { hh += 12; }
+            if !pm && hh == 12 { hh = 0; }
         }
+        let mon = month_num(c.get(2).unwrap().as_str())?;
+        Parts { y: num(&c, 3), m: mon, d: num(&c, 1), hh, mi: num(&c, 5), ss: num(&c, 6) }
+    } else if let Some(c) = re_slash().captures(s) {
+        let (a, b) = (num(&c, 1), num(&c, 2));
+        let mut hh = num(&c, 4);
+        if let Some(ap) = c.get(7) {
+            if hh < 1 || hh > 12 { return None; }
+            let pm = ap.as_str().eq_ignore_ascii_case("pm");
+            if pm && hh < 12 { hh += 12; }
+            if !pm && hh == 12 { hh = 0; }
+        }
+        let (m, d) = if order == DateOrder::Mdy { (a, b) } else { (b, a) };
+        Parts { y: num(&c, 3), m, d, hh, mi: num(&c, 5), ss: num(&c, 6) }
+    } else {
+        return None;
+    };
+    if p.m < 1 || p.m > 12 || p.d < 1 || p.d > 31 || p.hh > 23 || p.mi > 59 || p.ss > 59 { return None; }
+    Some(p)
+}
+
+/// Kunci urut waktu foto (tahun, bulan, hari, jam, menit, detik); 0 bila tak terbaca.
+/// Mengenali ISO, tanggal bergaris miring (urutan menurut `order`), AM/PM, detik, dan nomor seri Excel.
+pub fn vtk_with(t: &str, order: DateOrder) -> f64 {
+    match parse_time(t, order) {
+        None => 0.0,
+        Some(p) => (((p.y * 100 + p.m) * 100 + p.d) * 1_000_000 + p.hh * 10_000 + p.mi * 100 + p.ss) as f64,
     }
+}
+
+/// Bulan/hari/tahun (bawaan).
+pub fn vtk(t: &str) -> f64 { vtk_with(t, DateOrder::Mdy) }
+
+/// Simpulkan urutan tanggal bergaris miring dari seluruh data.
+pub fn infer_date_order<'a>(times: impl Iterator<Item = &'a str>) -> (DateOrder, OrderState) {
+    let (mut seen, mut day_first, mut month_first) = (0, 0, 0);
+    for t in times {
+        let s = t.trim();
+        if s.is_empty() || is_serial_text(s) || re_iso().is_match(s) { continue; }
+        let Some(c) = re_slash().captures(s) else { continue };
+        seen += 1;
+        let a: i64 = c[1].parse().unwrap_or(0);
+        let b: i64 = c[2].parse().unwrap_or(0);
+        if a > 12 && b <= 12 { day_first += 1; } else if b > 12 && a <= 12 { month_first += 1; }
+    }
+    if seen == 0 { (DateOrder::Mdy, OrderState::None) }
+    else if day_first > 0 && month_first > 0 { (DateOrder::Mdy, OrderState::Mixed) }
+    else if day_first > 0 { (DateOrder::Dmy, OrderState::Clear) }
+    else if month_first > 0 { (DateOrder::Mdy, OrderState::Clear) }
+    else { (DateOrder::Mdy, OrderState::Ambiguous) }
 }
 
 /// Format angka ribuan gaya Indonesia: 12345 -> "12.345".
@@ -187,8 +330,18 @@ pub struct PreparedPhotos {
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum DupMode {
+    Newest,
     Last,
     Max,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum DateOrderOpt {
+    #[default]
+    Auto,
+    Mdy,
+    Dmy,
 }
 
 #[derive(Deserialize, Debug)]
@@ -196,6 +349,9 @@ pub struct ReconInput {
     pub vouchers: Vec<Voucher>,
     pub photos: Vec<Photo>,
     pub mode: DupMode,
+    /// Urutan tanggal bergaris miring pada waktu foto. Bawaan "auto": disimpulkan dari data.
+    #[serde(default)]
+    pub date_order: DateOrderOpt,
 }
 
 #[derive(Serialize, Debug, PartialEq, Clone)]
@@ -284,13 +440,19 @@ struct Cand {
 }
 
 fn pick(a: &[Cand], mode: DupMode) -> Option<&Cand> {
+    // "newest": foto paling baru menang, walau count-nya gagal terbaca (status OCR gagal).
+    if mode == DupMode::Newest {
+        let mut it = a.iter();
+        let first = it.next()?;
+        return Some(it.fold(first, |p, x| if x.tk >= p.tk { x } else { p }));
+    }
     let mut with = a.iter().filter(|x| x.c.is_some());
     let first = with.next()?;
     Some(match mode {
         // terbesar: seri -> yang lebih dulu bertahan
         DupMode::Max => with.fold(first, |p, x| if x.c > p.c { x } else { p }),
         // terakhir difoto: waktu sama -> yang di urutan belakang menang
-        DupMode::Last => with.fold(first, |p, x| if x.tk >= p.tk { x } else { p }),
+        DupMode::Last | DupMode::Newest => with.fold(first, |p, x| if x.tk >= p.tk { x } else { p }),
     })
 }
 
@@ -308,16 +470,21 @@ fn dup_text(a: &[Cand]) -> String {
 pub const GROUPS: [&str; 4] = ["A", "B", "C", "D"];
 
 pub fn reconcile(input: &ReconInput) -> ReconOutput {
+    let (order, state) = match input.date_order {
+        DateOrderOpt::Mdy => (DateOrder::Mdy, OrderState::Clear),
+        DateOrderOpt::Dmy => (DateOrder::Dmy, OrderState::Clear),
+        DateOrderOpt::Auto => infer_date_order(input.photos.iter().map(|p| p.t.as_str())),
+    };
     let mut bad: Vec<String> = Vec::new();
     let mut fm: HashMap<String, Vec<Cand>> = HashMap::new();
     for p in &input.photos {
-        match vkey(&p.n) {
+        match photo_key(&p.n) {
             None => bad.push(p.n.clone()),
             Some(k) => fm.entry(k).or_default().push(Cand {
                 n: p.n.clone(),
                 c: p.c,
                 t: p.t.clone(),
-                tk: vtk(&p.t),
+                tk: vtk_with(&p.t, order),
             }),
         }
     }
@@ -342,7 +509,7 @@ pub fn reconcile(input: &ReconInput) -> ReconOutput {
             let d = cnt.map(|c| c - v.qty);
             let st = if a.is_empty() {
                 "no"
-            } else if p.is_none() {
+            } else if cnt.is_none() {
                 "ocr"
             } else {
                 match d {
@@ -409,11 +576,50 @@ pub fn reconcile(input: &ReconInput) -> ReconOutput {
     rows.extend(orphans);
     rows.sort_by(|a, b| a.no.cmp(&b.no)); // stabil
 
-    let issues = checks(&input.vouchers, &rows, &bad, out_of_range);
+    let mut issues = checks(&input.vouchers, &rows, &bad, out_of_range);
+    issues.extend(time_issues(&fm, &vset, input.mode, order, state));
     ReconOutput { rows, bad, out_of_range, issues }
 }
 
 /// Pemeriksaan data otomatis (vChk).
+/// Peringatan jujur bila pilihan "foto terakhir" bergantung pada tebakan atau urutan baris.
+fn time_issues(fm: &HashMap<String, Vec<Cand>>, vset: &std::collections::HashSet<&str>, mode: DupMode, order: DateOrder, state: OrderState) -> Vec<Issue> {
+    let mut a: Vec<Issue> = Vec::new();
+    let mk = |t: String, d: &str, fx: &str| Issue { lv: "warn", t, d: d.to_string(), fx: fx.to_string() };
+    if state == OrderState::Mixed {
+        a.push(mk("Format tanggal foto tidak konsisten".into(),
+            "Ada tanggal yang jelas berformat hari/bulan dan ada yang jelas bulan/hari. Pemilihan foto terakhir bisa keliru.",
+            "Samakan format kolom Tanggal Foto di rekap, lalu impor ulang."));
+    }
+    if mode == DupMode::Max { return a; }
+    let other = if order == DateOrder::Mdy { DateOrder::Dmy } else { DateOrder::Mdy };
+    let (mut unreadable, mut dependent) = (0, 0);
+    for (k, cands) in fm {
+        if !vset.contains(k.as_str()) { continue; }
+        let w: Vec<&Cand> = cands.iter().filter(|x| mode == DupMode::Newest || x.c.is_some()).collect();
+        if w.len() < 2 { continue; }
+        if w.iter().any(|x| x.tk == 0.0) { unreadable += 1; continue; }
+        if state != OrderState::Ambiguous { continue; }
+        let last = |o: DateOrder| {
+            let mut best = 0;
+            for i in 1..w.len() { if vtk_with(&w[i].t, o) >= vtk_with(&w[best].t, o) { best = i; } }
+            best
+        };
+        if last(order) != last(other) { dependent += 1; }
+    }
+    if unreadable > 0 {
+        a.push(mk(format!("{unreadable} voucher berfoto ganda tanpa waktu foto yang terbaca"),
+            "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+            "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."));
+    }
+    if dependent > 0 {
+        a.push(mk(format!("{dependent} voucher berfoto ganda bergantung pada format tanggal"),
+            "Tanggal seperti 07/12/2026 bisa dibaca hari/bulan atau bulan/hari. Saat ini dibaca bulan/hari/tahun.",
+            "Gunakan format tahun-bulan-hari (2026-12-07 15:00) di kolom Tanggal Foto agar pasti."));
+    }
+    a
+}
+
 pub fn checks(vouchers: &[Voucher], rows: &[Row], bad: &[String], out_of_range: usize) -> Vec<Issue> {
     let mut a: Vec<Issue> = Vec::new();
     let mut push = |lv: &'static str, t: String, d: String, fx: &str| {
@@ -516,7 +722,7 @@ mod tests {
 
     #[test]
     fn vtk_bulan_hari_tahun() {
-        assert_eq!(vtk("11/20/2026 08:05"), 20261120.0 * 10000.0 + 805.0);
+        assert_eq!(vtk("11/20/2026 08:05"), 20261120.0 * 1_000_000.0 + 80500.0);
         assert_eq!(vtk("tidak ada waktu"), 0.0);
         assert!(vtk("12/01/2026 10:00") > vtk("11/30/2026 23:59"));
     }
@@ -528,7 +734,7 @@ mod tests {
     fn p(n: &str, c: Option<i64>, t: &str) -> Photo { Photo { n: n.into(), c, t: t.into() } }
 
     fn run(vs: Vec<Voucher>, ps: Vec<Photo>, mode: DupMode) -> ReconOutput {
-        reconcile(&ReconInput { vouchers: vs, photos: ps, mode })
+        reconcile(&ReconInput { vouchers: vs, photos: ps, mode, date_order: DateOrderOpt::Auto })
     }
 
     #[test]

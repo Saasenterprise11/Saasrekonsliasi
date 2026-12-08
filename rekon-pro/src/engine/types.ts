@@ -1,7 +1,9 @@
 /** Tipe bersama untuk mesin rekonsiliasi (Rust/WASM dan TypeScript cadangan). */
 
 export type Status = "ok" | "no" | "cl" | "wl" | "ocr" | "or";
-export type DupMode = "last" | "max";
+/** newest: foto terbaru menang (disarankan); last: terakhir yang count-nya terbaca (v4); max: count terbesar. */
+export type DateOrderOpt = "auto" | "mdy" | "dmy";
+export type DupMode = "newest" | "last" | "max";
 
 export interface RawVoucher {
   no: unknown;
@@ -53,6 +55,8 @@ export interface ReconInput {
   vouchers: Voucher[];
   photos: Photo[];
   mode: DupMode;
+  /** Urutan tanggal bergaris miring pada waktu foto. Default "auto": disimpulkan dari data. */
+  date_order?: DateOrderOpt;
 }
 
 /** Satu baris hasil rekonsiliasi. `qty` null = foto tanpa voucher. */

@@ -1,8 +1,31 @@
 /** Keadaan aplikasi, penyimpanan lokal, dan aksi data. */
-import type { DupMode, Engine, Issue, Photo, Row, Voucher } from "./engine/types";
-import { type Filters, type Me, type Notes, type Qad, defaultFilters } from "./domain";
+import { newestPhotos } from "./recent";
+import type { DateOrderOpt, DupMode, Engine, Issue, Photo, Row, Voucher } from "./engine/types";
+import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
 import { demoData } from "./demo";
+import { type SyncFailure, SYNC_MESSAGES, csvToRows, firstBlankNameRow, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
 import { ingestPaste, ingestPhotoRows, ingestVouchers, readSheet } from "./ingest";
+
+export interface SyncState {
+  url: string;          // link Google Sheet rekap foto ("" = tidak dipakai)
+  on: boolean;          // refresh otomatis tiap menit
+  status: "idle" | "loading" | "ok" | "err";
+  last: string;         // ISO waktu tarik terakhir yang berhasil
+  rows: number;         // jumlah baris foto yang terbaca pada tarikan terakhir
+  err: string;
+  fresh: number;        // foto baru yang masuk pada tarikan terakhir
+  lastPhoto: string;    // waktu foto terakhir di rekap (apa adanya dari Sheet)
+  verified: string;     // ISO waktu terakhir isi rekap terverifikasi (terbaca valid)
+  via: "" | "export" | "gviz" | "gviz+tail" | "pub"; // jalur yang berhasil dipakai menarik CSV
+  blank: number;        // baris tanpa Nama Foto yang dilewati (tanda data tidak lengkap)
+  recent: Capture[];    // 6 rekap terbaru di Sheet menurut waktu foto (terbaru di atas)
+}
+
+/** Satu baris rekap yang tertangkap: 7 angka depan nama foto, qty, waktu foto. */
+export interface Capture { no: string; qty: number | null; t: string }
+
+/** Satu baris Log Aktivitas sistem (dilihat Team Shift untuk memastikan rekap masuk). */
+export interface ActEntry { t: string; k: "SYSTEM" | "SOURCE" | "DATA" | "WARN" | "VERIFY" | "SYNC" | "ERROR"; m: string; n?: number }
 
 export interface Toast { msg: string; kind: "ok" | "warn" }
 
@@ -10,12 +33,16 @@ export interface AppState {
   engine: Engine;
   view: "home" | "data";
   tab: "list" | "sum" | "qad";
+  qadView: "now" | "hist";
+  qadMiss: boolean;
   me: Me;
   v: Voucher[];
   f: Photo[];
   at: string;
   demo: boolean;
   md: DupMode;
+  /** Format tanggal bergaris miring pada waktu foto di Sheet. auto = disimpulkan dari data. */
+  dof: DateOrderOpt;
   rows: Row[];
   bad: string[];
   outOfRange: number;
@@ -31,11 +58,13 @@ export interface AppState {
   drawer: string | null;
   storeErr: boolean;
   busy: boolean;
+  sync: SyncState;
+  log: ActEntry[];
   toast: Toast | null;
 }
 
 // Kunci sama dengan aplikasi lama supaya data di browser yang sama tetap terbaca.
-const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md" } as const;
+const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md2", dof: "rkp.dof", sync: "rkp.sync", log: "rkp.log2" } as const;
 
 let storeErr = false;
 function jget<T>(k: string, d: T): T {
@@ -52,6 +81,16 @@ export let S: AppState;
 let renderFn: () => void = () => {};
 let toastFn: () => void = () => {};
 export const setRenderer = (fn: () => void, onToast: () => void) => { renderFn = fn; toastFn = onToast; };
+const LOG_MAX = 40;
+/** Catat aktivitas. Pesan yang sama dengan entri terakhir jenisnya hanya diperbarui waktunya (tidak menumpuk tiap menit). */
+export function logAct(k: ActEntry["k"], m: string) {
+  const now = new Date().toISOString();
+  const last = [...S.log].reverse().find((e) => e.k === k);
+  if (last && last.m === m) { last.t = now; last.n = (last.n ?? 1) + 1; }
+  else S.log.push({ t: now, k, m });
+  if (S.log.length > LOG_MAX) S.log.splice(0, S.log.length - LOG_MAX);
+  jset(K.log, S.log);
+}
 export const notify = () => { S.storeErr = storeErr; renderFn(); };
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -66,15 +105,20 @@ export function initState(engine: Engine) {
   const saved = jget<{ v?: Voucher[]; f?: Photo[]; at?: string; demo?: boolean }>(K.data, {});
   const me = jget<Me | null>(K.me, null);
   S = {
-    engine, view: location.hash === "#/data" ? "data" : "home", tab: "list",
+    engine, view: location.hash === "#/data" ? "data" : "home", tab: "list", qadView: "now", qadMiss: true,
     me: me && me.role ? me : { role: "admin", group: "A", name: "Admin Gudang" },
     v: saved.v ?? [], f: saved.f ?? [], at: saved.at ?? "", demo: !!saved.demo,
-    md: jget<DupMode>(K.md, "last"),
+    md: jget<DupMode>(K.md, "newest"),
+    dof: jget<DateOrderOpt>(K.dof, "auto"),
     rows: [], bad: [], outOfRange: 0, checks: [], vi: [], fi: [],
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
+    sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", via: "", blank: 0, recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
+    log: jget<ActEntry[]>(K.log, []).slice(-LOG_MAX),
   };
+  logAct("SYSTEM", "mulai");
+  S.sync.status = "idle"; S.sync.err = "";
   if (!(S.v.length && S.f.length)) {
     const d = demoData();
     S.v = d.v; S.f = d.f; S.demo = true; S.at = new Date().toISOString();
@@ -85,7 +129,7 @@ export function initState(engine: Engine) {
 /** Hitung ulang hasil dari data dan mode foto ganda. */
 export function recalc() {
   if (S.v.length && S.f.length) {
-    const out = S.engine.reconcile({ vouchers: S.v, photos: S.f, mode: S.md });
+    const out = S.engine.reconcile({ vouchers: S.v, photos: S.f, mode: S.md, date_order: S.dof });
     S.rows = out.rows; S.bad = out.bad; S.outOfRange = out.out_of_range; S.checks = out.issues;
   } else {
     S.rows = []; S.bad = []; S.outOfRange = 0; S.checks = [];
@@ -110,15 +154,17 @@ function dropDemo() {
 // ------------------------------------------------------------------ aksi data
 
 export async function importVoucherFile(file: File) {
+  let afterVoucher = false;
   S.busy = true; notify();
   try {
     const { rows } = await readSheet(file);
     const res = ingestVouchers(rows, S.engine);
     S.vi = res.issues;
-    if (res.ok) { dropDemo(); S.v = res.vouchers; commit(); toast(`${res.vouchers.length.toLocaleString("id-ID")} voucher dimuat`); }
+    if (res.ok) { dropDemo(); S.v = res.vouchers; commit(); toast(`${res.vouchers.length.toLocaleString("id-ID")} voucher dimuat`); afterVoucher = true; }
   } catch (e) {
     S.vi = [{ lv: "err", t: "File tidak bisa dibaca", d: String(e instanceof Error ? e.message : e) + ". Data sebelumnya tetap dipakai.", fx: "Pastikan file berformat .xlsx, .xls, atau .csv dan tidak rusak." }];
   } finally { S.busy = false; notify(); }
+  if (afterVoucher) await compareAfterImport();
 }
 
 export async function importPhotoFile(file: File) {
@@ -154,6 +200,10 @@ export function resetData() {
   toast("Data direset");
 }
 
+export function setDateOrder(dof: DateOrderOpt) {
+  S.dof = dof; jset(K.dof, dof); recalc(); S.pg = 1; notify();
+}
+
 export function setMode(md: DupMode) {
   S.md = md; jset(K.md, md); recalc(); S.pg = 1; notify();
 }
@@ -163,6 +213,9 @@ export function setMe(patch: Partial<Me>) {
   S.me.name = S.me.role === "shift" ? `Team Shift · Grup ${S.me.group}` : S.me.role === "spv" ? "Supervisor Shift" : "Admin Gudang";
   jset(K.me, S.me);
   S.filters = { ...defaultFilters() };
+  // Awal kerja tiap peran: Shift & Supervisor langsung ke antrian tindak lanjut; Admin ke gambaran penuh.
+  if (S.me.role !== "admin") S.filters.st = "fu";
+  if (S.me.role === "shift" && S.tab === "sum") S.tab = "list";
   S.pg = 1; S.drawer = null;
   notify();
 }
@@ -185,3 +238,153 @@ export function setQad(key: string, value: string) {
   if (v === "") delete S.qad[key]; else S.qad[key] = v;
   jset(K.qad, S.qad);
 }
+
+// ------------------------------------------------------------ sumber Google Sheet
+
+export const SYNC_EVERY_MS = 15_000;
+/** Sheet rekap SIPRAK bawaan: semua perangkat (termasuk Team Shift) langsung terhubung tanpa menu Data. */
+/** Link Sheet bawaan lama tersimpan tanpa gid: ganti ke versi ber-gid supaya memakai ekspor CSV mentah. Link lain tidak disentuh. */
+export function migrateSheetUrl(saved: string | undefined): string {
+  if (saved === undefined) return DEFAULT_SHEET_URL;
+  const r = parseSheetUrl(saved), d = parseSheetUrl(DEFAULT_SHEET_URL);
+  return r && d && r.kind === "d" && r.id === d.id && !r.gid ? DEFAULT_SHEET_URL : saved;
+}
+export const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1HUO0bYa-ClVROP8aAsl58tnRvL9mHCGENUQD4sV3yD4/edit#gid=830982428";
+const saveSync = () => jset(K.sync, { url: S.sync.url, on: S.sync.on });
+
+export function setSync(patch: Partial<Pick<SyncState, "url" | "on">>) {
+  S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0, fresh: 0, lastPhoto: "", verified: "", via: "", blank: 0, recent: [] } : {}) };
+  if (patch.url !== undefined) logAct("SOURCE", patch.url ? "sheet terhubung" : "sheet diputus");
+  saveSync();
+}
+
+class SyncError extends Error { constructor(public code: SyncFailure) { super(code); } }
+
+/** Coba endpoint gviz dulu, lalu endpoint ekspor sebagai cadangan. */
+async function fetchSheetCsv(ref: NonNullable<ReturnType<typeof parseSheetUrl>>): Promise<{ text: string; via: SyncState["via"] }> {
+  // Ekspor CSV mentah lebih dulu bila tab dikenal (gid): endpoint gviz memaksa satu kolom jadi satu tipe, sehingga
+  // kolom Nama Foto yang bercampur (angka saja + "4051602_2026-12-08-024545") kehilangan nama jenis minoritas.
+  const gviz = sheetCsvUrl(ref), exp = sheetExportUrl(ref);
+  const urls = (ref.gid && exp ? [exp, gviz] : [gviz, exp]).filter((u): u is string => !!u);
+  const viaOf = (u: string): SyncState["via"] => (u === exp ? "export" : ref.kind === "pub" ? "pub" : "gviz");
+  let last: unknown = new SyncError("SHARE");
+  for (const u of urls) {
+    try {
+      const res = await fetch(u, { cache: "no-store" });
+      const text = await res.text();
+      if (res.ok && !looksLikeHtml(text)) return { text, via: viaOf(u) };
+      last = new SyncError(!looksLikeHtml(text) && (res.status === 404 || res.status === 400) ? "NOTFOUND" : "SHARE");
+    } catch (e) { last = e; }
+  }
+  throw last;
+}
+
+let syncing = false;
+/** Nama foto pada tarikan sukses terakhir: dasar hitung "baru" saat data belum dimuat/mode contoh. */
+let lastNames: Set<string> | null = null;
+/** Ada perubahan data yang belum digambar karena pengguna sedang mengetik/membuka detail. */
+export let renderPending = false;
+export const clearPending = () => { renderPending = false; };
+
+export interface SyncOpts {
+  /** true = pemicu timer (senyap, tidak menimpa data contoh, tidak merender saat pengguna sibuk). */
+  auto?: boolean;
+  /** Dipanggil di awal agar pemanggil tahu pengguna sedang sibuk (mengetik/detail terbuka). */
+  busyUi?: () => boolean;
+}
+
+/** Tarik rekap foto dari Google Sheet, hitung ulang hanya bila isinya berubah. */
+export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "error" | "skipped"> {
+  const ref = parseSheetUrl(S.sync.url);
+  if (!ref || syncing) return "skipped";
+  syncing = true;
+  if (!o.auto) { S.sync.status = "loading"; notify(); }
+  const before = new Set(S.f.map((p) => p.n));
+  const hadBefore = !S.demo && before.size > 0;
+  const base = hadBefore ? before : lastNames; // pembanding "baru"
+  try {
+    const { text, via } = await fetchSheetCsv(ref);
+    const rowsIn = csvToRows(text);
+    if (!rowsIn.length) throw new SyncError("EMPTY");
+    // gviz mengosongkan nama yang tipenya minoritas di kolom. Tarik ulang ekor Sheet (tipe dinilai dari potongan itu) lalu gabungkan.
+    let rowsAll = rowsIn, recovered = 0, viaUsed = via;
+    const blankAt = via === "gviz" ? firstBlankNameRow(rowsIn) : -1;
+    if (blankAt > 0) {
+      try {
+        const start = Math.max(2, blankAt - 20), end = rowsIn.length + 300;
+        const tu = tailCsvUrl(ref, start, end);
+        const res = tu ? await fetch(tu, { cache: "no-store" }) : null;
+        if (res && res.ok) {
+          const m = mergeTail(rowsIn, await res.text());
+          rowsAll = m.rows; recovered = m.recovered;
+          if (recovered > 0) viaUsed = "gviz+tail";
+        }
+      } catch { /* tanpa ekor: tetap pakai data utama, peringatan tampil */ }
+    }
+    const ing = ingestPhotoRows(rowsAll, S.engine);
+    S.fi = ing.issues;
+    if (!ing.ok) {
+      const i = ing.issues[0];
+      S.sync.status = "err"; S.sync.err = [i?.t, i?.fx].filter(Boolean).join(". ") || "Rekap tidak valid. Periksa judul kolom (Nama Foto, Total Count, Tanggal Foto).";
+      logAct("ERROR", "ditolak: " + S.sync.err.slice(0, 40));
+      return "error";
+    }
+    S.sync.status = "ok"; S.sync.err = ""; S.sync.last = new Date().toISOString(); S.sync.rows = ing.photos.length;
+    // Record baru = nama foto yang belum ada pada tarikan sebelumnya (pemuatan pertama tidak dihitung "baru")
+    const fresh = base ? ing.photos.filter((p) => !base.has(p.n)).length : 0;
+    S.sync.fresh = fresh; S.sync.verified = S.sync.last;
+    // 6 data terbaru menurut WAKTU FOTO (urutan baris Sheet tidak urut waktu, format tanggal bisa bercampur)
+    const cap = (p: { n: string; c: number | null; t: string }): Capture => ({ no: /^\d{7}/.exec(String(p.n).trim())?.[0] ?? String(p.n).trim().slice(0, 7), qty: p.c, t: p.t });
+    const newest = newestPhotos(ing.photos, 6);
+    S.sync.lastPhoto = newest[0]?.t ?? "";
+    S.sync.recent = newest.map(cap);
+    // log: data terbaru paling atas (dicatat dari yang lama ke baru), tanpa mengulang data yang sudah tercatat
+    for (const x of [...newest].reverse()) {
+      if (base && base.has(x.n)) continue;
+      const c = cap(x), m = `${c.no} qty ${c.qty ?? "gagal"} ${c.t.replace(/\/20\d\d/, "")}`.trim();
+      if (!S.log.some((e) => e.k === "DATA" && e.m === m)) logAct("DATA", m);
+    }
+    const withTs = ing.photos.filter((p) => /_\d{4}-\d{2}-\d{2}-\d{6}/.test(p.n)).length;
+    logAct("VERIFY", `${ing.photos.length} foto ok · ${withTs} cap waktu`);
+    const [nk, ck] = nameCountKeys(rowsIn[0]);
+    const blankMain = rowsIn.filter((r) => String(r[nk] ?? "").trim() === "" && String(r[ck] ?? "").trim() !== "").length;
+    S.sync.via = viaUsed; S.sync.blank = Math.max(0, blankMain - recovered);
+    if (S.sync.blank > 0) logAct("WARN", `${S.sync.blank} baris tanpa nama dilewati`);
+    lastNames = new Set(ing.photos.map((p) => p.n));
+    // Mode contoh + pemicu otomatis: hanya perbarui monitor, jangan menimpa data contoh.
+    if (S.demo && o.auto) { logAct("SYNC", fresh ? `+${fresh} data baru (total ${ing.photos.length})` : "rekap terpantau, data contoh tidak ditimpa"); return "same"; }
+    const same = !S.demo && JSON.stringify(ing.photos) === JSON.stringify(S.f);
+    if (same) { logAct("SYNC", "tidak ada data baru"); return "same"; }
+    logAct("SYNC", hadBefore ? `+${fresh} data baru (total ${ing.photos.length})` : `data awal ${ing.photos.length} foto`);
+    dropDemo(); S.f = ing.photos;
+    const pg = S.pg;
+    commit();
+    if (o.auto) S.pg = pg; // refresh otomatis tidak melempar pengguna ke halaman 1
+    return "changed";
+  } catch (e) {
+    // Sheet privat: Google mengalihkan ke halaman login lalu browser memblokirnya (TypeError). Itu hampir selalu soal izin, bukan koneksi.
+    const code: SyncFailure = e instanceof SyncError ? e.code : typeof navigator !== "undefined" && navigator.onLine === false ? "OFFLINE" : "SHARE";
+    S.sync.status = "err"; S.sync.err = SYNC_MESSAGES[code];
+    logAct("ERROR", { SHARE: "sheet belum dibagikan", NOTFOUND: "sheet tidak ditemukan", OFFLINE: "tidak ada koneksi", EMPTY: "sheet kosong" }[code]);
+    return "error";
+  } finally {
+    syncing = false;
+    if (o.auto) {
+      // render senyap: hanya bila ada perubahan atau status berubah, dan pengguna tidak sedang sibuk
+      if (o.busyUi?.()) renderPending = true; else notify();
+    } else notify();
+  }
+}
+
+/** Tombol Compare: tarik terbaru lalu ringkas hasilnya. */
+export async function compareNow() {
+  if (!parseSheetUrl(S.sync.url)) { toast("Hubungkan Google Sheet rekap foto di menu Data", "warn"); return; }
+  const r = await syncNow();
+  if (r === "error") { toast(S.sync.err || "Gagal menarik rekap foto", "warn"); return; }
+  if (!S.v.length) { toast("Rekap foto diperbarui. Impor laporan voucher untuk membandingkan.", "warn"); return; }
+  const K = kpis(S.rows, S.me, S.filters, S.notes);
+  toast(`${r === "same" ? "Tidak ada perubahan rekap" : "Rekap diperbarui"} · ${K.ok} sesuai · ${K.followUp} perlu tindak lanjut`);
+}
+
+/** Dipakai setelah impor voucher: langsung bandingkan dengan rekap terbaru. */
+export const compareAfterImport = () => (parseSheetUrl(S.sync.url) ? compareNow() : Promise.resolve());

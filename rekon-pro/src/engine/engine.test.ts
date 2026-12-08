@@ -34,10 +34,12 @@ describe("fungsi dasar", () => {
     expect(vpc(null)).toBeNull();
   });
   it("vtk membaca bulan/hari/tahun", () => {
-    expect(vtk("11/20/2026 08:05")).toBe(20261120 * 10000 + 805);
+    expect(vtk("11/20/2026 08:05")).toBe(20261120 * 1_000_000 + 80500);
     expect(vtk("")).toBe(0);
   });
 });
+
+const EXT: Record<string, unknown[]> = JSON.parse(readFileSync(new URL("../../fixtures/ext-issues.json", import.meta.url), "utf8"));
 
 describe("paritas dengan kode asli v4", () => {
   const cases: ParityCase[] = JSON.parse(
@@ -57,6 +59,11 @@ describe("paritas dengan kode asli v4", () => {
     expect(out.rows).toEqual(c.expected.rows);
     expect(out.bad).toEqual(c.expected.bad);
     expect(out.out_of_range).toBe(c.expected.out_of_range);
-    expect(out.issues).toEqual(c.expected.issues);
+    // Kontrak: peringatan v4 tidak berubah dan tetap berurutan; hanya peringatan waktu foto yang boleh ditambahkan di belakangnya.
+    const n = c.expected.issues.length;
+    expect(out.issues.slice(0, n)).toEqual(c.expected.issues);
+    for (const extra of out.issues.slice(n)) expect((extra as { t: string }).t).toMatch(/berfoto ganda|Format tanggal foto/);
+    // Kunci: peringatan tambahan harus sama persis di TypeScript dan Rust (fixtures/ext-issues.json dipakai kedua tes).
+    expect(out.issues.slice(n)).toEqual(EXT[c.name] ?? []);
   });
 });

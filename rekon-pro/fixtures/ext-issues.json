@@ -1,0 +1,146 @@
+{
+ "case-0": [
+  {
+   "lv": "warn",
+   "t": "1 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-1": [
+  {
+   "lv": "warn",
+   "t": "2 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-3": [
+  {
+   "lv": "warn",
+   "t": "2 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-4": [
+  {
+   "lv": "warn",
+   "t": "2 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-8": [
+  {
+   "lv": "warn",
+   "t": "2 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-12": [
+  {
+   "lv": "warn",
+   "t": "1 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-13": [
+  {
+   "lv": "warn",
+   "t": "2 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-21": [
+  {
+   "lv": "warn",
+   "t": "1 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-28": [
+  {
+   "lv": "warn",
+   "t": "1 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-29": [
+  {
+   "lv": "warn",
+   "t": "1 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-34": [
+  {
+   "lv": "warn",
+   "t": "1 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-35": [
+  {
+   "lv": "warn",
+   "t": "1 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-37": [
+  {
+   "lv": "warn",
+   "t": "3 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-38": [
+  {
+   "lv": "warn",
+   "t": "2 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-46": [
+  {
+   "lv": "warn",
+   "t": "1 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-47": [
+  {
+   "lv": "warn",
+   "t": "3 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-48": [
+  {
+   "lv": "warn",
+   "t": "2 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ],
+ "case-57": [
+  {
+   "lv": "warn",
+   "t": "1 voucher berfoto ganda tanpa waktu foto yang terbaca",
+   "d": "Foto terakhir dipilih berdasarkan urutan baris, bukan waktu foto.",
+   "fx": "Pastikan kolom Tanggal Foto terisi dengan tanggal dan jam yang valid."
+  }
+ ]
+}

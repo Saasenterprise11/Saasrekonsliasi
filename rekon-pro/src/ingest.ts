@@ -22,7 +22,8 @@ export function ingestVouchers(js: Row0[], engine: Engine): VoucherResult {
   const K = {
     no: findKey(r0, /^no\s*voucher/i), tg: findKey(r0, /^tgl\s*voucher/i), sh: findKey(r0, /^shift/i),
     gr: findKey(r0, /^group/i), it: findKey(r0, /^nama\s*item/i), q: findKey(r0, /^qty/i),
-    mc: findKey(r0, /^mesin/i), lo: findKey(r0, /^no\s*lori/i), pic: findKey(r0, /^pic/i),
+    mc: findKey(r0, /^mesin/i), lo: findKey(r0, /^no\s*lori/i), // Ekspor WMS punya "PIC Buat" (akun pembuat), "PIC QA" dan "Petugas Timbang": yang dimaksud "PIC timbang" adalah petugas timbang.
+    pic: findKey(r0, /^petugas\s*timbang/i) ?? findKey(r0, /^pic\s*timbang/i) ?? findKey(r0, /^pic/i),
   };
   const miss = [!K.no && "No Voucher", !K.q && "Qty"].filter(Boolean) as string[];
   if (miss.length) {
@@ -77,6 +78,8 @@ export function ingestPhotoRows(js: Row0[], engine: Engine, sheetFallback = fals
   const raw: RawPhoto[] = js.map((r) => ({ n: r[a], c: r[b], t: c ? r[c] : "" }));
   const { photos, no_count } = engine.preparePhotos(raw);
   const res = photoIssues(photos, no_count);
+  const blankNames = raw.filter((r) => String(r.n ?? "").trim() === "" && String(r.c ?? "").trim() !== "").length;
+  if (res.ok && blankNames) res.issues.push({ lv: "warn", t: `${blankNames} baris punya Total Count tetapi Nama Foto kosong`, d: "Baris ini dilewati sehingga voucher terkait bisa tampil Tanpa Foto. Penyebab umum: kolom Nama Foto bercampur angka dan teks lalu dibaca kosong oleh Google.", fx: "Muat ulang lewat link Sheet yang memuat gid tab REKAP, atau impor file rekap." });
   if (res.ok && sheetFallback) res.issues.push({ lv: "info", t: "Sheet REKAP tidak ada, memakai sheet pertama", d: "Pastikan sheet pertama memang berisi rekap foto.", fx: "" });
   return res;
 }

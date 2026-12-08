@@ -2,10 +2,12 @@
 import type { Issue, Row, Status } from "../engine/types";
 import {
   GROUPS, ROLE_LABEL, STATUS_HELP, STATUS_KEYS, STATUS_LABEL, type Role,
-  groupShift, isDone, isLead, itemStats, kpis, qadRecap, tableRows,
+  canImport, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, currentShift, defaultFilters, qadLocked, shiftDay, shiftWindow,
 } from "../domain";
-import { S } from "../state";
+import { S, SYNC_EVERY_MS } from "../state";
 import { dcls, esc, fD, fDT, fmt, icon, pctS, sgn, shortItem, type IconName } from "./format";
+
+export const QUICK = ["Foto diulang", "Voucher dikoreksi", "Menunggu konfirmasi QAD", "Qty sudah dicek ulang", "Lori tidak ditemukan"];
 
 const BADGE: Record<Status, string> = {
   ok: "bg-st-ok-bg text-st-ok",
@@ -36,59 +38,84 @@ export function issues(list: Issue[]): string {
 }
 
 const pageHead = (title: string, sub: string, actions = "") =>
-  `<div class="mb-4 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><h1 class="text-lg font-semibold tracking-tight">${title}</h1><p class="mt-0.5 text-[13px] text-muted">${sub}</p></div><div class="flex flex-wrap items-center gap-2">${actions}</div></div>`;
+  `<div class="mb-4 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><h1 class="text-lg font-semibold tracking-tight">${title}</h1><p class="mt-0.5 text-[13px] text-muted">${sub}</p></div><div class="relative flex w-full flex-wrap items-center gap-2 sm:w-auto">${actions}</div></div>`;
 
 const panel = (title: string, sub: string, body: string, right = "") =>
   `<section class="card"><div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5"><div><h3 class="text-sm font-semibold">${title}</h3><p class="text-xs text-muted">${sub}</p></div>${right}</div><div class="p-3">${body}</div></section>`;
 
 // -------------------------------------------------------------------- shell
 
-const NAV: { id: "home" | "data"; label: string; href: string; ic: IconName }[] = [
-  { id: "home", label: "Rekonsiliasi", href: "#/", ic: "grid" },
-  { id: "data", label: "Data", href: "#/data", ic: "db" },
+
+/** Kerangka ala AppSheet: bar atas dengan menu tab (Daftar · Ringkasan · Rekap QAD · Data) di semua ukuran layar. */
+const MENU: { id: "list" | "sum" | "qad" | "data"; label: string; ic: IconName }[] = [
+  { id: "list", label: "Daftar voucher", ic: "list" },
+  { id: "sum", label: "Ringkasan", ic: "chart" },
+  { id: "qad", label: "Rekap QAD", ic: "table" },
+  { id: "data", label: "Data", ic: "db" },
 ];
 
-/** Kerangka: sidebar (≥1024px), bar atas + menu (tablet), bar atas + tab bawah (ponsel). */
+const roleSelect = (id: string) => `<label class="sr-only" for="${id}">Peran</label><select id="${id}" class="inp w-full" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === S.me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`;
+const groupSelect = (id: string) => S.me.role === "shift" ? `<label class="sr-only" for="${id}">Grup</label><select id="${id}" class="inp w-full" data-chg="mygroup">${GROUPS.map((g) => `<option value="${g}"${g === S.me.group ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : "";
+/** Menu per peran: Team Shift = Tugas saya, Rekap QAD, Data (impor); Ringkasan hanya SPV/Admin. */
+const menuFor = (me: { role: Role }) => (me.role === "shift" ? MENU.filter((n) => n.id !== "sum").map((n) => (n.id === "list" ? { ...n, label: "Tugas saya" } : n)) : MENU);
+const activeMenu = () => { const t = S.view === "data" ? "data" : S.tab; return menuFor(S.me).some((n) => n.id === t) ? t : "list"; };
+const engineLabel = () => (S.engine.kind === "rust-wasm" ? `Rust · WASM v${esc(S.engine.version)}` : "TypeScript");
+
+/** Menu jendela di pojok kiri (ponsel/tablet): semua menu + peran + info mesin. */
+export function menuPanelView(): string {
+  const on = activeMenu();
+  return `<div class="flex h-12 shrink-0 items-center justify-between border-b border-line pl-4 pr-2"><b id="mTitle" class="text-sm font-semibold">REKON</b><button class="tap grid size-11 place-items-center rounded-md hover:bg-hover" data-act="mclose" aria-label="Tutup menu">${icon("x", "size-5")}</button></div>
+  <nav class="grid gap-0.5 p-2" aria-label="Menu">${menuFor(S.me).map((n) => `<button class="tap flex h-12 items-center gap-3 rounded-md px-3 text-left text-[14px] ${on === n.id ? "bg-brand-50 font-semibold text-brand" : "text-ink-2 hover:bg-hover"}" data-act="menu" data-k="${n.id}"${on === n.id ? ' aria-current="page"' : ""}>${icon(n.ic, "size-5")}${n.label}</button>`).join("")}</nav>
+  <div class="mt-2 grid gap-2 border-t border-line p-4"><span class="text-xs font-medium text-muted">Peran</span>${roleSelect("role-m")}${groupSelect("grp-m")}</div>
+  <p class="mt-auto border-t border-line p-4 text-xs text-faint">Mesin: ${engineLabel()}</p>`;
+}
+
 export function shell(content: string): string {
-  const { me, engine, view } = S;
-  const wasm = engine.kind === "rust-wasm";
-  const roleSel = (id: string, cls: string) =>
-    `<label class="sr-only" for="${id}">Peran</label><select id="${id}" class="${cls}" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`;
-  const grpSel = (id: string, cls: string) =>
-    me.role === "shift" ? `<label class="sr-only" for="${id}">Grup</label><select id="${id}" class="${cls}" data-chg="mygroup">${GROUPS.map((g) => `<option value="${g}"${g === me.group ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : "";
-  const mark = `<span class="grid size-7 shrink-0 place-items-center rounded-md bg-brand text-[13px] font-bold text-white">R</span>`;
-  const side = (n: (typeof NAV)[number]) =>
-    `<a href="${n.href}" class="flex h-9 items-center gap-2.5 rounded-md px-3 text-[13px] font-medium ${view === n.id ? "bg-white/10 text-white" : "text-slate-400 hover:bg-white/5 hover:text-white"}" ${view === n.id ? 'aria-current="page"' : ""}>${icon(n.ic)}${n.label}</a>`;
-  const top = (n: (typeof NAV)[number]) =>
-    `<a href="${n.href}" class="inline-flex h-9 items-center rounded-md px-3 text-[13px] font-medium ${view === n.id ? "bg-white/10 text-white" : "text-slate-400 hover:text-white"}" ${view === n.id ? 'aria-current="page"' : ""}>${n.label}</a>`;
-  const bottom = (n: (typeof NAV)[number]) =>
-    `<a href="${n.href}" class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium ${view === n.id ? "text-brand" : "text-muted"}" ${view === n.id ? 'aria-current="page"' : ""}>${icon(n.ic, "size-5")}${n.label}</a>`;
-  return `<div class="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
-    <aside class="sticky top-0 hidden h-dvh flex-col bg-nav text-slate-300 lg:flex" aria-label="Navigasi">
-      <div class="flex h-14 items-center gap-2.5 px-5 text-white">${mark}<span class="text-sm font-semibold tracking-wide">REKON</span></div>
-      <nav class="grid gap-0.5 px-3 py-2" aria-label="Menu utama">${NAV.map(side).join("")}</nav>
-      <div class="mt-auto grid gap-2 border-t border-white/10 p-4">
-        <span class="text-xs text-slate-400">Peran</span>${roleSel("role-lg", "hdr-inp")}${grpSel("grp-lg", "hdr-inp")}
-        <p id="engine" class="mt-1 text-xs text-slate-500">${wasm ? `Mesin: Rust · WASM v${esc(engine.version)}` : "Mesin: TypeScript"}</p>
-      </div>
-    </aside>
-    <div class="min-w-0">
-      <header class="safe-t sticky top-0 z-30 bg-nav text-white lg:hidden"><div class="flex h-12 items-center gap-3 px-4 sm:px-6">
-        <a href="#/" class="flex items-center gap-2 text-sm font-semibold tracking-wide" aria-label="REKON">${mark}<span class="hidden sm:inline">REKON</span></a>
-        <nav class="hidden gap-1 md:flex" aria-label="Menu utama">${NAV.map(top).join("")}</nav>
-        <div class="ml-auto flex items-center gap-2">${roleSel("role", "hdr-inp h-9 max-w-36")}${grpSel("grp", "hdr-inp h-9 max-w-28")}</div>
-      </div></header>
-      <main class="mx-auto max-w-[1280px] px-4 pb-24 pt-5 sm:px-6 md:pb-8 lg:px-8 lg:pt-6">${content}</main>
-    </div></div>
-    <nav class="safe-b2 fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 border-t border-line bg-surface md:hidden" aria-label="Menu utama">${NAV.map(bottom).join("")}</nav>`;
+  const active = activeMenu(), me = S.me;
+  const cur = menuFor(me).find((n) => n.id === active) ?? MENU[0];
+  const tabTop = (n: (typeof MENU)[number]) =>
+    `<button class="tap -mb-px flex h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-[13px] font-medium ${active === n.id ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"}" data-act="menu" data-k="${n.id}" role="tab" aria-selected="${active === n.id}">${icon(n.ic)}${n.label}</button>`;
+  const tabBottom = (n: (typeof MENU)[number]) =>
+    `<button class="tap flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${active === n.id ? "text-brand" : "text-muted"}" data-act="menu" data-k="${n.id}" role="tab" aria-selected="${active === n.id}">${icon(n.ic, "size-5")}${n.id === "list" ? (S.me.role === "shift" ? "Tugas" : "Daftar") : n.label}</button>`;
+  const mark = `<svg class="size-6 shrink-0 text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5v14M10 5v14M15 5v14M20 5v14M2.5 16.5 22 7.5"/></svg>`;
+  return `<header class="safe-t sticky top-0 z-30 border-b border-line bg-surface lg:hidden"><div class="flex h-12 items-center gap-1 px-1">
+      <button class="tap grid size-11 shrink-0 place-items-center rounded-md hover:bg-hover" data-act="mopen" aria-label="Buka menu" aria-haspopup="dialog">${icon("menu", "size-5")}</button>
+      <span class="truncate text-sm font-semibold">${cur.label}</span>
+      <span class="ml-auto truncate pr-3 text-xs text-muted">${ROLE_LABEL[me.role]}${me.role === "shift" ? ` · Grup ${esc(me.group)}` : ""}</span></div></header>
+  <header class="safe-t sticky top-0 z-30 hidden border-b border-line bg-surface lg:block">
+    <div class="mx-auto flex h-12 max-w-[1280px] items-center gap-3 px-8">
+      <a href="#/" class="flex items-center gap-2 text-sm font-bold tracking-[0.18em]" aria-label="REKON">${mark}<span>REKON</span></a>
+      <div class="ml-auto flex items-center gap-2"><div class="w-36">${roleSelect("role")}</div>${me.role === "shift" ? `<div class="w-28">${groupSelect("grp")}</div>` : ""}</div></div>
+    <nav class="mx-auto flex max-w-[1280px] px-7" role="tablist" aria-label="Menu utama">${menuFor(me).map(tabTop).join("")}</nav></header>
+  <main class="mx-auto max-w-[1280px] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-8 lg:pt-6">${content}<p class="mt-8 hidden text-xs text-faint lg:block">Mesin hitung: ${engineLabel()}</p></main>
+  <nav class="safe-b2 fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface lg:hidden" role="tablist" aria-label="Menu utama">${menuFor(me).map(tabBottom).join("")}</nav>`;
 }
 
 // --------------------------------------------------------------------- data
 
+const syncClock = () => (S.sync.last ? new Date(S.sync.last).toLocaleTimeString("id-ID") : "");
+
+/** Status sumber rekap foto: dipakai di kartu Data dan di strip halaman utama. */
+const syncStatus = () => {
+  const sy = S.sync;
+  if (sy.status === "loading") return `<span class="spin"></span>Menarik rekap foto…`;
+  if (sy.status === "err") return `<span class="text-st-no">${esc(sy.err)}</span>`;
+  if (!sy.url) return "";
+  return `Terhubung${sy.rows ? ` · ${fmt(sy.rows)} baris terbaca` : ""}${sy.on ? ` · otomatis tiap ${SYNC_EVERY_MS / 1000} detik` : " · refresh otomatis mati"}${syncClock() ? ` · terakhir ${syncClock()}` : ""}`;
+};
+
+const sheetBlock = () => `<section><h3 class="text-sm font-semibold">Dari Google Sheet (otomatis)</h3>
+  <p class="mt-0.5 text-xs text-muted">Tempel link Sheet (tab REKAP). Rekap ditarik otomatis tiap ${SYNC_EVERY_MS / 1000} detik, dan langsung dibandingkan setelah laporan voucher diimpor.</p>
+  <div class="mt-3 flex flex-col gap-2 sm:flex-row"><input id="sheet-url" class="inp min-w-0 flex-1" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(S.sync.url)}" aria-label="Link Google Sheet">
+    <button class="btn btn-primary" data-act="sync-save">Simpan &amp; tarik</button>${S.sync.url ? `<button class="btn" data-act="sync-clear">Putuskan</button>` : ""}</div>
+  ${S.sync.url ? `<label class="mt-3 flex items-center gap-2 text-[13px]"><input type="checkbox" class="size-4 accent-[var(--brand)]" data-chg="sync-auto"${S.sync.on ? " checked" : ""}>Refresh otomatis tiap ${SYNC_EVERY_MS / 1000} detik</label>` : ""}
+  ${syncStatus() ? `<p class="mt-2 flex items-center gap-2 text-xs text-muted" role="status">${syncStatus()}</p>` : ""}
+  <details class="mt-3 text-xs text-muted"><summary class="tap flex cursor-pointer items-center">Cara membagikan Sheet</summary><ul class="mt-2 list-disc space-y-1 pl-5"><li>Google Sheet → Bagikan → Akses umum → <b>Siapa saja yang memiliki link: Pelihat</b>. Atau File → Bagikan → Publikasikan ke web.</li><li>Kolom: Nama Foto, Total Count, Tanggal Foto (judul di baris pertama).</li><li>Siapa pun yang memegang link bisa membaca rekap, jadi jangan taruh data sensitif di tab itu.</li></ul></details></section>`;
+
 export function dataView(): string {
-  const dz = (id: string, ok: boolean, title: string, a: string, b: string) =>
+  const dz = (id: string, n: number, ok: boolean, title: string, a: string, b: string) =>
     `<label for="${id}" class="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed p-3.5 hover:bg-hover ${ok ? "border-st-ok/60 bg-st-ok-bg/40" : "border-line-strong"}">
-      <span class="grid size-9 shrink-0 place-items-center rounded-md ${ok ? "bg-st-ok-bg text-st-ok" : "bg-hover text-muted"}">${icon(ok ? "check" : "file")}</span>
+      <span class="grid size-9 shrink-0 place-items-center rounded-md ${ok ? "bg-st-ok-bg text-st-ok" : "bg-hover text-muted"}">${ok ? icon("check") : `<b class="text-sm">${n}</b>`}</span>
       <span class="min-w-0"><b class="block text-sm">${title}</b><span class="block text-xs text-muted">${ok ? a : b}</span></span></label>`;
   const waitV = S.v.length && !S.f.length;
   const waitF = S.f.length && !S.v.length;
@@ -101,82 +128,138 @@ export function dataView(): string {
   ];
   const ready = S.v.length && S.f.length;
   return `${pageHead("Data voucher &amp; foto", "Muat laporan voucher dari WMS dan rekap foto hasil counting.",
-    `<button class="btn" data-act="demo">Muat data contoh</button>${S.v.length || S.f.length ? `<button class="btn btn-danger" data-act="reset">Reset data</button>` : ""}`)}
+    `<button class="btn" data-act="demo">Muat data contoh</button>${(S.v.length || S.f.length) && S.me.role === "admin" ? `<button class="btn btn-danger" data-act="reset">Reset data</button>` : ""}`)}
   <div class="card p-4">
-    <div class="grid gap-3 sm:grid-cols-2">
-      ${dz("fv", S.v.length > 0, "Laporan Voucher", `${fmt(S.v.length)} voucher dimuat`, "Pilih file .xlsx dari WMS")}
-      ${dz("ff", S.f.length > 0, "Rekap Foto", `${fmt(S.f.length)} baris foto dimuat`, "Pilih .xlsx / .csv (Nama Foto, Total Count)")}
-    </div>
-    <input id="fv" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-v"><input id="ff" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-f">
-    ${S.busy ? `<p class="mt-3 flex items-center gap-2 text-sm text-muted" role="status"><span class="spin"></span>Membaca file…</p>` : ""}
-    <details class="mt-4 rounded-lg border border-line p-3"><summary class="cursor-pointer text-sm font-medium">Atau tempel dari Google Sheet</summary>
-      <p class="mt-2 text-xs text-muted">Salin kolom A:C sheet REKAP (Nama Foto, Total Count, Tanggal Foto).</p>
+    <h2 class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Langkah 1 · Laporan voucher</h2>
+    ${dz("fv", 1, S.v.length > 0, "Laporan Voucher", `${fmt(S.v.length)} voucher dimuat`, "Pilih file .xlsx dari WMS")}
+    <div class="mt-5"><h2 class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Langkah 2 · Rekap foto</h2></div>
+    ${isLead(S.me) ? sheetBlock() : ""}
+    <details class="mt-3 rounded-lg border border-line p-3"${isLead(S.me) ? "" : " open"}><summary class="cursor-pointer text-sm font-medium">${isLead(S.me) ? "Cara lain: unggah file atau tempel" : "Unggah file atau tempel"}</summary>
+      <div class="mt-3">${dz("ff", 2, S.f.length > 0, "Rekap Foto", `${fmt(S.f.length)} baris foto dimuat`, "Pilih .xlsx / .csv (Nama Foto, Total Count)")}</div>
+      <p class="mt-3 text-xs text-muted">Atau salin kolom A:C sheet REKAP (Nama Foto, Total Count, Tanggal Foto) lalu tempel di sini.</p>
       <textarea id="paste" rows="4" class="inp my-2 block h-auto w-full py-2 font-mono text-xs" placeholder="Tempel di sini"></textarea>
       <button class="btn btn-primary" data-act="paste">Proses tempelan</button></details>
+    <input id="fv" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-v"><input id="ff" type="file" accept=".xlsx,.xls,.csv" hidden data-chg="file-f">
+    ${S.busy ? `<p class="mt-3 flex items-center gap-2 text-sm text-muted" role="status"><span class="spin"></span>Membaca file…</p>` : ""}
     <div class="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted">Foto ganda (mis. 4033996 dan 4033996(1)) dihitung 1, pakai count
-      <select class="inp h-8" data-chg="mode" aria-label="Aturan foto ganda"><option value="last"${S.md === "last" ? " selected" : ""}>terakhir difoto</option><option value="max"${S.md === "max" ? " selected" : ""}>terbesar</option></select></div>
+      <select class="inp h-8" data-chg="mode" aria-label="Aturan foto ganda"><option value="newest"${S.md === "newest" ? " selected" : ""}>foto terbaru (disarankan)</option><option value="last"${S.md === "last" ? " selected" : ""}>terbaru yang terbaca</option><option value="max"${S.md === "max" ? " selected" : ""}>count terbesar</option></select></div>
+    <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">Format tanggal foto di Sheet
+      <select class="inp h-8" data-chg="dateorder" aria-label="Format tanggal foto"><option value="auto"${S.dof === "auto" ? " selected" : ""}>otomatis (disarankan)</option><option value="dmy"${S.dof === "dmy" ? " selected" : ""}>hari/bulan/tahun (19/10/2026)</option><option value="mdy"${S.dof === "mdy" ? " selected" : ""}>bulan/hari/tahun (10/19/2026)</option></select></div>
     ${list.length ? `<div class="mt-4 grid gap-2">${issues(list)}</div>` : ""}
     ${ready ? `<h2 class="mb-2 mt-5 text-sm font-semibold">Pemeriksaan data</h2><div class="grid gap-2">${S.checks.length ? issues(S.checks) : issues([{ lv: "ok", t: "Data lolos semua pemeriksaan", d: "Tidak ada masalah ditemukan pada voucher maupun foto.", fx: "" }])}</div>
+      ${S.bad.length ? `<details class="mt-3 rounded-lg border border-line"><summary class="tap flex cursor-pointer items-center justify-between px-3 text-sm font-medium"><span>${fmt(S.bad.length)} nama foto tidak terbaca</span><span aria-hidden="true" class="text-faint">▾</span></summary><div class="border-t border-line p-3"><p class="text-xs text-muted">Nama foto harus memuat satu nomor voucher 7 angka, mis. <span class="font-mono">4033996</span>, <span class="font-mono">4033996(1)</span>, atau <span class="font-mono">IMG_4033996.jpg</span>. Foto di bawah ini diabaikan sampai namanya diperbaiki.</p><ul class="mt-2 max-h-56 divide-y divide-line overflow-auto rounded-md border border-line text-[13px]">${S.bad.slice(0, 100).map((n) => `<li class="break-all px-2.5 py-1.5 font-mono">${esc(n.trim() === "" ? "(kosong)" : n)}</li>`).join("")}</ul>${S.bad.length > 100 ? `<p class="mt-1 text-xs text-muted">Menampilkan 100 dari ${fmt(S.bad.length)}.</p>` : ""}<button class="btn btn-sm mt-2" data-act="copy-bad">Salin daftar</button></div></details>` : ""}
       <a class="btn btn-primary mt-4" href="#/">Lihat hasil rekonsiliasi</a>` : ""}
   </div>`;
 }
 
 // --------------------------------------------------------------------- home
 
+/** Log aktivitas ala terminal: Team Shift melihat apakah rekap dari Google Sheet sudah masuk. */
+export const UIS = { log: false };
+export function activityLogView(): string {
+  const sy = S.sync;
+  const hm = (iso: string) => (iso ? new Date(iso).toLocaleTimeString("en-GB", { hour12: false }) : "--:--:--");
+  const stale = sy.verified ? Date.now() - Date.parse(sy.verified) > 60_000 : false;
+  const state = !sy.url ? ["Belum terhubung", "bg-st-wl-bg text-st-wl"]
+    : sy.blank > 0 ? ["Data tidak lengkap", "bg-st-no-bg text-st-no"]
+    : sy.status === "err" ? ["Gagal tarik data", "bg-st-no-bg text-st-no"]
+    : !sy.verified ? ["Menunggu data", "bg-st-wl-bg text-st-wl"]
+    : stale ? ["Terlambat", "bg-st-wl-bg text-st-wl"]
+    : ["Rekap masuk", "bg-st-ok-bg text-st-ok"];
+  const tag: Record<string, [string, string]> = { SYSTEM: ["SYS ", "term-dim"], SOURCE: ["SRC ", "term-dim"], VERIFY: ["OK  ", "term-ok"], SYNC: ["SYNC", "term-ok"], DATA: ["NEW ", "term-data"], WARN: ["WARN", "term-warn"], ERROR: ["ERR ", "term-err"] };
+  const lines = [...S.log].reverse().slice(0, 14).map((e) => {
+    const [t, c] = tag[e.k] ?? [e.k, "term-dim"];
+    return `<li class="${c}"><span class="term-dim">${hm(e.t)}</span> ${t} ${esc(e.m)}${e.n && e.n > 1 ? ` <span class="term-dim">x${e.n}</span>` : ""}</li>`;
+  }).join("");
+  const via = sy.via || "-";
+  return `<details id="actlog" class="card mb-4" aria-label="Log aktivitas sistem"${UIS.log ? " open" : ""}>
+    <summary class="tap block cursor-pointer list-none p-4 [&::-webkit-details-marker]:hidden"><span class="flex items-center justify-between gap-3"><span class="text-xs font-semibold uppercase tracking-wider text-muted">Rekap masuk?</span><span class="flex shrink-0 items-center gap-2"><span class="badge ${state[1]}" role="status">${state[0]}</span><span class="text-faint" aria-hidden="true">▾</span></span></span>
+      <span class="tnum mt-1 block text-[13px] text-ink-2">total <b>${sy.verified ? fmt(sy.rows) : "-"}</b> · baru <b class="${sy.fresh ? "text-st-ok" : ""}">${sy.verified ? fmt(sy.fresh) : "-"}</b> · cek ${sy.verified ? `<span data-ago="${sy.verified}"></span>` : "belum"}</span>
+      ${sy.recent.length ? `<span class="mt-2 grid gap-0.5 font-mono text-xs text-ink-2">${sy.recent.slice(0, 3).map((c, i) => `<span class="flex justify-between gap-3${i === 2 ? " max-sm:hidden" : ""}"><span>${esc(c.no)} · qty ${c.qty ?? "gagal"}</span><span class="text-muted">${esc(c.t.replace(/\/20\d\d/, ""))}</span></span>`).join("")}</span>` : ""}</summary>
+    <div class="px-4 pb-4"><ul class="term" aria-live="polite" aria-label="Log terminal">
+      <li class="term-dim">$ tail -f rekap.log <span class="term-dim" data-clock aria-hidden="true"></span></li>
+      <li>total <b>${sy.verified ? fmt(sy.rows) : "-"}</b> · baru <b class="${sy.fresh ? "term-ok" : ""}">${sy.verified ? fmt(sy.fresh) : "-"}</b></li>
+      <li class="term-dim">terakhir ${esc(sy.lastPhoto || "-")}</li>
+      <li class="term-dim">sync ${sy.verified ? `${hm(sy.verified)} · <span data-ago="${sy.verified}"></span>` : "belum"} · ${via} · b${typeof __BUILD__ === "string" ? esc(__BUILD__.replace(/^\d+-/, "")) : "dev"}</li>
+      ${sy.blank > 0 ? `<li class="term-err" role="alert">! ${fmt(sy.blank)} baris nama kosong, data belum lengkap</li>` : ""}
+      <li class="term-dim">────────────────────</li>
+      ${lines || `<li class="term-dim">(belum ada aktivitas)</li>`}
+      <li class="term-ok"><span class="term-cur">_</span></li>
+    </ul></div>
+  </details>`;
+}
+
 export function homeView(): string {
   const { me, rows, filters: f, notes } = S;
   const ready = S.v.length && S.f.length;
   const mi = "tap w-full px-3 py-2 text-left text-[13px] hover:bg-hover";
-  const menu = ready ? `<details class="menu relative"><summary class="btn list-none [&::-webkit-details-marker]:hidden">Ekspor <span aria-hidden="true" class="text-faint">▾</span></summary>
-    <div class="absolute right-0 z-20 mt-1 w-52 rounded-md border border-line bg-surface py-1 shadow-md"><button class="${mi}" data-act="lori">Lori tanpa foto</button><button class="${mi}" data-act="copy">Salin hasil (Sheet/Excel)</button>${isLead(me) ? `<button class="${mi}" data-act="csv">Ekspor CSV</button>` : ""}</div></details>` : "";
-  let h = pageHead("Rekonsiliasi voucher",
-    me.role === "shift" ? `Voucher Grup ${esc(me.group)}: qty WMS dibandingkan hasil counting foto.` : "Qty voucher WMS dibandingkan hasil counting foto.",
-    `<a class="btn btn-primary" href="#/data">Import data</a>${menu}`);
-
-  if (!ready) {
-    return h + `<div class="card p-8 text-center text-[13px] text-muted"><b class="block text-sm text-ink">Data belum dimuat</b><span class="mt-1 block">Muat laporan voucher dan rekap foto di menu <a class="font-semibold text-brand" href="#/data">Data</a>.</span></div>`;
+  const menu = ready && me.role === "shift" ? `<button class="btn" data-act="lori">Lori tanpa foto</button>` : ready ? `<details class="menu sm:relative"><summary class="btn list-none [&::-webkit-details-marker]:hidden">Ekspor <span aria-hidden="true" class="text-faint">▾</span></summary>
+    <div class="absolute right-0 top-full z-20 mt-1 w-52 max-w-full rounded-md border border-line bg-surface py-1 shadow-md sm:top-auto sm:max-w-none"><button class="${mi}" data-act="lori">Lori tanpa foto</button><button class="${mi}" data-act="copy">Salin hasil (Sheet/Excel)</button>${isLead(me) ? `<button class="${mi}" data-act="csv">Ekspor CSV</button>` : ""}</div></details>` : "";
+  if (S.tab === "qad" && ready) {
+    return pageHead("Rekap QAD", me.role === "shift" ? `Grup ${esc(me.group)} · isi Qty QAD untuk shift yang sedang berjalan.` : "Qty QAD per shift dan riwayat pengisian.", "") + qadView();
+  }
+  let h = pageHead(me.role === "shift" ? "Tugas hari ini" : me.role === "spv" ? "Antrian tindak lanjut" : "Rekonsiliasi voucher",
+    me.role === "shift" ? `Grup ${esc(me.group)} · ${fD(shiftDay())}. Selesaikan voucher yang selisih atau belum ada foto.` : me.role === "spv" ? "Voucher yang belum beres, per grup dan shift. Tandai sudah dicek setelah ditindaklanjuti." : "Qty voucher WMS dibandingkan hasil counting foto. Kelola sumber data dan kesehatannya di sini.",
+    `${S.sync.url ? `<button class="btn btn-primary" data-act="compare"${S.sync.status === "loading" ? " disabled" : ""}>${icon("sync", S.sync.status === "loading" ? "animate-spin" : "")}Compare</button>` : ""}${canImport(me) ? `<a class="btn ${ready || S.sync.url ? "" : "btn-primary"}" href="#/data">Import data</a>` : ""}${menu}`);
+  if (me.role === "shift" && !S.rows.some((r) => r.gr === me.group && r.tgl === shiftDay())) {
+    const n = 0;
+    h += `<div class="mb-3 flex gap-3 rounded-md border border-line bg-surface-2 p-3 text-[13px]" role="status"><div class="min-w-0"><b>Shift hari ini · ${fD(shiftDay())} · Grup ${esc(me.group)}</b><div class="text-muted">${n ? `${fmt(n)} voucher hari ini. Data hari sebelumnya tidak ditampilkan.` : "Belum ada voucher hari ini. Tampilan terisi setelah data hari ini diimpor; data hari sebelumnya tidak ditampilkan."}</div></div></div>`;
   }
 
-  h += `<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">${S.demo ? `<span class="badge bg-st-wl-bg text-st-wl">DATA CONTOH</span><span class="text-muted">Bukan data asli.</span>` : `<span class="badge bg-st-ok-bg text-st-ok">Data aktif</span>`}
-    <span class="num text-muted">${fmt(S.v.length)} voucher · ${fmt(S.f.length)} foto${S.at ? ` · dimuat ${fDT(S.at)}` : ""}</span></div>`;
-  const warnN = S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0);
-  if (warnN) h += `<a href="#/data" class="mb-3 flex items-center gap-2 rounded-md border px-3 py-2 text-[13px] ${ISSUE_BOX.warn}">${icon("alert")}<span class="text-ink"><b>${warnN} peringatan pada data</b> · lihat penjelasan dan solusinya</span></a>`;
+  if (me.role !== "admin") h += activityLogView();
 
+  if (!ready) {
+    return h + `<div class="card grid place-items-center gap-3 px-6 py-12 text-center"><span class="grid size-12 place-items-center rounded-full bg-brand-50 text-brand">${icon("file", "size-6")}</span><div><b class="block text-base text-ink">Belum ada data untuk direkonsiliasi</b><span class="mx-auto mt-1 block max-w-sm text-[13px] text-muted">Muat laporan voucher dari WMS dan rekap foto Counthings. Hasil tampil otomatis setelah keduanya masuk.</span></div><div class="flex flex-wrap justify-center gap-2"><a class="btn btn-primary" href="#/data">Import data</a><button class="btn" data-act="demo">Coba data contoh</button></div></div>`;
+  }
+
+  if (me.role !== "shift") h += `<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">${S.demo ? `<span class="badge bg-st-wl-bg text-st-wl">DATA CONTOH</span><span class="text-muted">Bukan data asli.</span>` : `<span class="badge bg-st-ok-bg text-st-ok">Data aktif</span>`}
+    <span class="tnum text-muted">${fmt(S.v.length)} voucher · ${fmt(S.f.length)} foto${S.at ? ` · dimuat ${fDT(S.at)}` : ""}</span>${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0) ? `<a href="#/data" class="badge hit bg-st-wl-bg text-st-wl" title="Lihat penjelasan dan solusinya">${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0)} peringatan data</a>` : ""}${S.sync.url ? `<span class="flex items-center gap-1.5 text-xs text-muted">· Google Sheet: ${syncStatus()}</span>` : isLead(me) ? `<a class="hit text-xs font-medium text-brand" href="#/data">· Hubungkan Google Sheet</a>` : ""}</div>`;
   // KPI: satu strip, bukan empat kartu
   const K = kpis(rows, me, f, notes);
-  const kpi = (label: string, val: string, sub: string, k = "") => {
+  const kpi = (label: string, val: string, sub: string, k = "", extra = "", cls = "") => {
     const tag = k ? "button" : "div";
-    return `<${tag} class="bg-surface p-3.5 text-left ${k ? "hover:bg-hover" : ""}" ${k ? `data-act="st" data-k="${k}"` : ""}><div class="text-xs text-muted">${label}</div><div class="num mt-0.5 text-[22px] font-semibold leading-7">${val}</div><div class="mt-0.5 text-xs text-muted">${sub}</div></${tag}>`;
+    return `<${tag} class="kpi-cell ${cls} ${k ? "hover:bg-hover" : ""}" ${k ? `data-act="st" data-k="${k}"` : ""}><div class="text-xs text-muted">${label}</div><div class="num mt-1 text-[22px] font-semibold leading-7">${val}</div><div class="mt-1 text-xs text-muted">${sub}</div>${extra}</${tag}>`;
   };
-  h += `<div class="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4">
-    ${kpi("Tingkat kesesuaian", pctS(K.pct), `${fmt(K.ok)} dari ${fmt(K.total)} voucher sesuai`, "ok")}
-    ${kpi("Voucher / Foto", `${fmt(K.total)} / ${fmt(K.withPhoto)}`, K.total - K.withPhoto ? `<span class="text-st-no">${fmt(K.total - K.withPhoto)} belum ada foto</span>` : "Semua ada foto", "no")}
-    ${kpi("Qty WMS → Count foto", `${fmt(K.qty)}<span class="text-sm font-normal text-muted"> → ${fmt(K.count)}</span>`, `<span class="${dcls(K.selisih)}">Selisih ${sgn(K.selisih)}</span> · tanpa foto ${fmt(K.noPhotoQty)}`)}
-    ${kpi("Perlu tindak lanjut", `<span class="${K.followUp ? "text-st-no" : ""}">${fmt(K.followUp)}</span>`, `${fmt(K.checked)} sudah dicek`, "fu")}</div>`;
+  const pctW = Math.min(100, Math.max(0, Math.round(K.total ? (K.ok / K.total) * 100 : 0)));
+  const kQty = kpi("Qty WMS → Count foto", `${fmt(K.qty)}<span class="text-sm font-normal text-muted"> → ${fmt(K.count)}</span>`, `<span class="${dcls(K.selisih)}">Selisih ${sgn(K.selisih)}</span> · tanpa foto ${fmt(K.noPhotoQty)}`, "", "", "!hidden lg:!block");
+  const kFoto = kpi("Voucher / Foto", `${fmt(K.total)} / ${fmt(K.withPhoto)}`, K.total - K.withPhoto ? `<span class="text-st-no">${fmt(K.total - K.withPhoto)} belum ada foto</span>` : "Semua ada foto", "no", "", "!hidden lg:!block");
+  const kOk = kpi("Tingkat kesesuaian", `<span class="text-st-ok">${pctS(K.pct)}</span>`, `${fmt(K.ok)} dari ${fmt(K.total)} voucher sesuai`, "ok", `<i class="absolute inset-x-0 bottom-0 h-1 bg-hover"><b class="block h-full bg-st-ok" style="width:${pctW}%"></b></i>`);
+  const kFu = kpi("Perlu tindak lanjut", `<span class="${K.followUp ? "text-st-no" : ""}">${fmt(K.followUp)}</span>`, `${fmt(K.checked)} sudah dicek`, "fu");
+  if (me.role !== "shift") h += `<div class="mb-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:mb-4 lg:grid-cols-4">${kOk}${kFoto}${kQty}${kFu}</div>
+    <details class="mb-4 rounded-lg border border-line bg-surface text-[13px] lg:hidden"><summary class="tap flex cursor-pointer items-center justify-between px-3.5 py-2.5 text-muted">Rincian foto &amp; qty<span aria-hidden="true">▾</span></summary><dl class="grid gap-2 border-t border-line px-3.5 py-3"><div class="flex justify-between gap-3"><dt class="text-muted">Voucher / Foto</dt><dd class="num font-semibold">${fmt(K.total)} / ${fmt(K.withPhoto)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Tanpa foto</dt><dd class="num ${K.total - K.withPhoto ? "text-st-no" : ""}">${fmt(K.total - K.withPhoto)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Qty WMS</dt><dd class="num font-semibold">${fmt(K.qty)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Count foto</dt><dd class="num font-semibold">${fmt(K.count)}</dd></div><div class="flex justify-between gap-3"><dt class="text-muted">Selisih</dt><dd class="num font-semibold ${dcls(K.selisih)}">${sgn(K.selisih)}</dd></div></dl></details>`;
 
   // filter umum (berlaku untuk semua tab)
-  const base = S.v.filter((v) => me.role !== "shift" || v.gr === me.group);
+  const base = S.v.filter((v) => me.role !== "shift" || (v.gr === me.group && v.tgl === shiftDay()));
   const ds = [...new Set(base.map((v) => v.tgl))].sort();
   const shs = [...new Set(base.map((v) => v.sh))].sort();
   const chips: [string, string][] = [];
-  if (f.st !== "all") chips.push(["st", f.st === "fu" ? "Perlu tindak lanjut" : f.st === "dup" ? "Foto ganda" : STATUS_LABEL[f.st as Status]]);
+  // "Perlu tindak lanjut" adalah tampilan awal Shift & Supervisor, bukan filter yang perlu dihapus.
+  if (f.st !== "all" && !(f.st === "fu" && me.role !== "admin")) chips.push(["st", f.st === "fu" ? "Perlu tindak lanjut" : f.st === "dup" ? "Foto ganda" : STATUS_LABEL[f.st as Status]]);
   if (f.item) chips.push(["item", shortItem(f.item)]);
   if (f.q) chips.push(["q", "Cari " + f.q]);
   const anyFilter = chips.length > 0 || f.dt !== "all" || f.gr !== "all" || f.sh !== "all";
+  if (me.role === "shift") {
+    const tot = K.total, todo = K.followUp, beres = Math.max(0, tot - todo), w = tot ? Math.round((beres / tot) * 100) : 0;
+    h += `<section class="card relative mb-4 overflow-hidden p-4" aria-label="Ringkasan tugas hari ini"><div class="flex items-end justify-between gap-4"><div><div class="text-xs text-muted">${todo ? "Perlu ditangani" : "Semua voucher hari ini"}</div><div class="num mt-1 text-4xl font-semibold leading-none ${todo ? "text-st-no" : "text-st-ok"}">${todo ? fmt(todo) : "Beres"}</div></div><div class="text-right text-[13px] text-muted"><b class="num text-ink">${fmt(beres)}</b> dari <span class="num">${fmt(tot)}</span> voucher beres</div></div><i class="absolute inset-x-0 bottom-0 h-1 bg-hover"><b class="block h-full bg-st-ok" style="width:${w}%"></b></i></section>`;
+  }
+  if (me.role === "spv") {
+    const q = GROUPS.map((g) => [g, rows.filter((r) => r.gr === g && needsFollowUp(r, notes)).length] as const);
+    h += `<section class="mb-4" aria-label="Antrian per grup"><h2 class="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">Antrian per grup</h2><div class="grid grid-cols-4 gap-2">${q.map(([g, c]) => `<button class="card tap p-3 text-left hover:bg-hover ${f.gr === g ? "!border-brand" : ""}" data-act="grp" data-k="${g}" aria-pressed="${f.gr === g}"><span class="text-xs text-muted">Grup ${g}</span><b class="num block text-xl leading-7 ${c ? "text-st-no" : "text-st-ok"}">${fmt(c)}</b></button>`).join("")}</div></section>`;
+  }
   const sel = "inp w-full sm:w-auto";
-  const nF = chips.length;
-  h += `<details class="mb-3 sm:hidden" ${nF ? "open" : ""}><summary class="btn w-full justify-between">Filter${nF ? ` <span class="badge bg-st-ok-bg text-st-ok">${nF} aktif</span>` : ""}</summary><div class="mt-2">${filterBody()}</div></details><div class="mb-3 hidden sm:block">${filterBody()}</div>`;
-  function filterBody(): string { return `<div class="mb-1 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-    <select class="${sel} col-span-2 sm:col-span-1" data-chg="dt" aria-label="Tanggal"><option value="all">Semua tanggal</option>${ds.map((d) => `<option value="${esc(d)}"${d === f.dt ? " selected" : ""}>${fD(d)}</option>`).join("")}</select>
+  const selects = `${me.role === "shift" ? "" : `<select class="${sel} col-span-2 sm:col-span-1" data-chg="dt" aria-label="Tanggal"><option value="all">Semua tanggal</option>${ds.map((d) => `<option value="${esc(d)}"${d === f.dt ? " selected" : ""}>${fD(d)}</option>`).join("")}</select>`}
     ${isLead(me) ? `<select class="${sel}" data-chg="gr" aria-label="Grup"><option value="all">Semua grup</option>${GROUPS.map((g) => `<option value="${g}"${g === f.gr ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : ""}
-    <select class="${sel}" data-chg="sh" aria-label="Shift"><option value="all">Semua shift</option>${shs.map((s) => `<option value="${esc(s)}"${s === f.sh ? " selected" : ""}>Shift ${esc(s)}</option>`).join("")}</select>
-    ${chips.map(([k, l]) => `<button class="col-span-2 rounded-md border border-line bg-surface px-2 py-1 text-xs hover:bg-hover sm:col-span-1" data-act="clear" data-k="${k}" aria-label="Hapus filter ${esc(l)}">${esc(l)} ✕</button>`).join("")}
-    ${anyFilter ? `<button class="btn btn-sm col-span-2 sm:col-span-1" data-act="clear" data-k="all">Reset semua</button>` : ""}</div>`; }
+    <select class="${sel}" data-chg="sh" aria-label="Shift"><option value="all">Semua shift</option>${shs.map((s) => `<option value="${esc(s)}"${s === f.sh ? " selected" : ""}>Shift ${esc(s)}</option>`).join("")}</select>`;
+  const sortKey = `${f.sk}|${f.sd}`;
+  const sortSel0 = (cls: string) => `<select class="inp ${cls}" data-chg="sort" aria-label="Urutan">${([["no|1", "Urut: No voucher"], ["d|1", "Urut: Counthings kurang dulu"], ["d|-1", "Urut: Counthings lebih dulu"], ["qty|-1", "Urut: Qty terbesar"]] as const).map(([v, l]) => `<option value="${v}"${v === sortKey ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+  const nSel = (f.dt !== "all" ? 1 : 0) + (f.gr !== "all" ? 1 : 0) + (f.sh !== "all" ? 1 : 0);
+  h += `<details class="mb-2 sm:hidden"><summary class="btn w-full list-none justify-between [&::-webkit-details-marker]:hidden"><span>Filter &amp; urutan${nSel ? ` · <b class="text-brand">${nSel} aktif</b>` : ""}</span><span aria-hidden="true" class="text-faint">▾</span></summary><div class="mt-2 grid grid-cols-2 gap-2">${selects}${S.tab === "list" ? sortSel0("col-span-2 w-full") : ""}</div></details>
+  <div class="mb-3 flex flex-wrap items-center gap-2">
+    <div class="hidden flex-wrap items-center gap-2 sm:flex">${selects}</div>
+    ${chips.map(([k, l]) => `<button class="rounded-md border border-line bg-surface px-2 py-1 text-xs hover:bg-hover" data-act="clear" data-k="${k}" aria-label="Hapus filter ${esc(l)}">${esc(l)} ✕</button>`).join("")}
+    ${anyFilter ? `<button class="btn btn-sm" data-act="clear" data-k="all">Reset semua</button>` : ""}</div>`;
 
-  const VT: [string, string][] = [["list", "Daftar voucher"], ["sum", "Ringkasan"], ["qad", "Rekap QAD"]];
-  h += `<nav class="mb-4 flex gap-1 overflow-x-auto border-b border-line" aria-label="Tampilan">${VT.map(([k, l]) => `<button class="tap -mb-px h-10 shrink-0 border-b-2 px-3 text-[13px] ${S.tab === k ? "border-brand font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}" data-act="vtab" data-k="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</nav>`;
-
-  if (S.tab === "sum") return h + summaryView(K);
+  if (S.tab === "sum" && me.role !== "shift") return h + summaryView(K);
   if (S.tab === "qad") return h + qadView();
 
   // ---- Daftar voucher
@@ -185,13 +268,13 @@ export function homeView(): string {
   if (K.byStatus.or) T.push(["or", "Tanpa voucher", K.byStatus.or]);
   const dn = tableRows(rows, me, { ...f, st: "dup", q: "" }, notes).length;
   if (dn) T.push(["dup", "Foto ganda", dn]);
-  const sortKey = `${f.sk}|${f.sd}`;
-  h += `<div class="no-sb -mx-4 mb-3 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Status">${T.map(([k, l, n]) => `<button role="tab" aria-selected="${f.st === k}" class="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] ${f.st === k ? "bg-brand-50 font-semibold text-brand" : "text-ink-2 hover:bg-hover"}" data-act="st" data-k="${k}">${l}<span class="num text-xs ${f.st === k ? "" : "text-muted"}">${fmt(n)}</span></button>`).join("")}</div>
-  <div class="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+  const sortSel = (cls: string) => `<select class="inp ${cls}" data-chg="sort" aria-label="Urutan">${([["no|1", "Urut: No voucher"], ["d|1", "Urut: Counthings kurang dulu"], ["d|-1", "Urut: Counthings lebih dulu"], ["qty|-1", "Urut: Qty terbesar"]] as const).map(([v, l]) => `<option value="${v}"${v === sortKey ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+  h += `<div class="no-sb -mx-4 mb-3 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="Status">${(me.role === "shift" ? T.filter(([k]) => ["fu", "all", "ok"].includes(k)) : T).map(([k, l, n]) => `<button role="tab" aria-selected="${f.st === k}" class="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] ${f.st === k ? "bg-brand-50 font-semibold text-brand" : "text-ink-2 hover:bg-hover"}" data-act="st" data-k="${k}">${l}<span class="num text-xs ${f.st === k ? "" : "text-muted"}">${fmt(n)}</span></button>`).join("")}</div>
+  <div class="sticky top-[calc(3rem+env(safe-area-inset-top,0px))] z-20 -mx-4 mb-3 grid gap-2 bg-bg px-4 py-2 sm:mx-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-0 sm:py-0 lg:static">
     <div class="relative"><span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint">${icon("search")}</span><input id="q" class="inp w-full pl-9 uppercase placeholder:normal-case" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Cari no voucher atau no lori" value="${esc(f.q)}" aria-label="Cari"></div>
-    <select class="inp w-full sm:w-auto" data-chg="sort" aria-label="Urutan">${([["no|1", "Urut: No voucher"], ["d|1", "Urut: Counthings kurang dulu"], ["d|-1", "Urut: Counthings lebih dulu"], ["qty|-1", "Urut: Qty terbesar"]] as const).map(([v, l]) => `<option value="${v}"${v === sortKey ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+    ${sortSel("hidden w-auto sm:block")}</div>
   <div id="vList">${tableView()}</div>
-  <details class="mt-4 text-[13px]"><summary class="cursor-pointer text-muted hover:text-ink">Panduan: arti setiap status dan tindakan</summary><div class="mt-2 grid gap-2">${STATUS_KEYS.map((k) => `<div class="flex items-start gap-3">${badge(k)}<div class="text-ink-2">${esc(STATUS_HELP[k][0])} <b>${esc(STATUS_HELP[k][1])}</b></div></div>`).join("")}</div></details>`;
+  <details class="mt-4 text-[13px]"><summary class="tap flex items-center cursor-pointer text-muted hover:text-ink">Panduan: arti setiap status dan tindakan</summary><div class="mt-2 grid gap-2">${STATUS_KEYS.map((k) => `<div class="flex items-start gap-3">${badge(k)}<div class="text-ink-2">${esc(STATUS_HELP[k][0])} <b>${esc(STATUS_HELP[k][1])}</b></div></div>`).join("")}</div></details>`;
   return h;
 }
 
@@ -226,22 +309,40 @@ function summaryView(K: ReturnType<typeof kpis>): string {
 }
 
 function qadView(): string {
-  const { me, rows, filters: f } = S;
-  const qr = qadRecap(rows, me, f, S.qad);
+  const { me, rows } = S;
+  const cur = currentShift(), curKey = `${cur.tgl}|${cur.sh}`;
+  const all = qadRecap(rows, me, defaultFilters(), S.qad, true);
+  const now = all.find((o) => o.key === curKey);
+  const past = all.filter((o) => o.key < curKey).sort((x, y) => (x.key < y.key ? 1 : -1));
+  const missing = past.filter((o) => o.status === "Belum diisi");
   const QB: Record<string, string> = { "Belum diisi": "bg-st-ocr-bg text-st-ocr", OK: "bg-st-ok-bg text-st-ok", Selisih: "bg-st-no-bg text-st-no" };
-  const qadInput = (o: (typeof qr)[number], cls: string) => isLead(me)
-    ? `<input class="inp num text-right ${cls}" inputmode="numeric" data-qad="${esc(o.key)}" value="${esc(o.qad)}" placeholder="isi QAD" aria-label="Qty QAD ${esc(o.key)}">`
-    : `<span class="num">${o.qad ? fmt(+o.qad) : "–"}</span>`;
-  const emptyQ = qr.filter((o) => !o.qad).length;
-  return `<section class="card overflow-hidden"><div class="border-b border-line px-4 py-2.5"><div class="flex items-center justify-between gap-2"><h3 class="text-sm font-semibold">Rekap per tanggal &amp; shift</h3>${isLead(me) && emptyQ ? `<button class="btn btn-sm" data-act="qadfill">Isi ${emptyQ} kosong = WMS</button>` : ""}</div><p class="text-xs text-muted">Status OK bila Qty WMS, Counthings, dan QAD sama.${isLead(me) ? "" : " Qty QAD diisi oleh Supervisor atau Admin."}</p></div>
-    <div class="hidden overflow-x-auto md:block"><table class="w-full"><thead><tr><th>Tanggal</th><th>Shift</th><th class="text-right">Qty WMS</th><th class="text-right">Qty Counthings</th><th class="text-right">Qty QAD</th><th class="text-right">Abnormal</th><th>Status</th></tr></thead><tbody>
-    ${qr.map((o) => `<tr><td class="whitespace-nowrap font-medium">${fD(o.tgl)}</td><td>${esc(o.sh)}</td><td class="num text-right">${fmt(o.wms)}</td><td class="num text-right">${fmt(o.cnt)}</td>
-      <td class="text-right">${qadInput(o, "w-28")}</td>
-      <td class="num text-right ${o.abnormal ? "text-st-no" : ""}">${o.abnormal ? fmt(o.abnormal) : "–"}</td><td><span class="badge ${QB[o.status]}">${o.status}</span></td></tr>`).join("") || `<tr><td colspan="7" class="text-muted">Belum ada data.</td></tr>`}
+  const field = (o: (typeof all)[number]) => qadLocked(o.key, o.qad !== "", me)
+    ? `<span class="flex items-center gap-2"><b class="num text-sm">${esc(o.qad)}</b><span class="badge bg-st-ocr-bg text-st-ocr" title="Shift lampau yang sudah terisi tidak bisa diubah">Terkunci</span></span>`
+    : `<span class="flex items-center gap-2"><input class="inp num w-28 text-right" inputmode="numeric" enterkeyhint="done" data-qad="${esc(o.key)}" data-saved="${esc(o.qad)}" value="${esc(o.qad)}" placeholder="isi QAD" aria-label="Qty QAD ${esc(o.key)}"><button class="btn btn-sm ${o.qad ? "" : "btn-primary"}" data-act="qadsave" data-key="${esc(o.key)}" disabled>${o.qad ? "Tersimpan ✓" : "Simpan"}</button></span>`;
+  const seg = (k: "now" | "hist", label: string) => `<button class="${S.qadView === k ? "on" : ""}" data-act="qadv" data-k="${k}">${label}</button>`;
+  const head = `<div class="mb-3 flex flex-wrap items-center justify-between gap-2"><div class="seg">${seg("now", "Shift berjalan")}${seg("hist", `Riwayat${missing.length ? ` · ${missing.length} belum diisi` : ""}`)}</div></div>`;
+
+  if (S.qadView === "now") {
+    const warn = missing.length ? `<button class="mb-3 flex w-full items-start gap-3 rounded-md border border-st-wl/40 bg-st-wl-bg p-3 text-left text-[13px]" data-act="qadv" data-k="hist">${icon("alert", "mt-0.5")}<span class="text-ink"><b>${missing.length} shift sebelumnya belum diisi QAD.</b><span class="block text-ink-2">Ketuk untuk cek riwayat dan melengkapinya.</span></span></button>` : "";
+    const body = now
+      ? `<div class="flex flex-wrap items-center justify-between gap-2"><div><div class="text-[15px] font-semibold">Shift ${esc(cur.sh)} · ${fD(cur.tgl)}</div><div class="text-xs text-muted">Pukul ${shiftWindow(cur.sh)} · sedang berjalan</div></div><span class="badge ${QB[now.status]}">${now.status}</span></div>
+        <dl class="mt-3 grid grid-cols-3 gap-2 text-xs"><div><dt class="text-muted">Qty WMS</dt><dd class="num text-base font-semibold">${fmt(now.wms)}</dd></div><div><dt class="text-muted">Counthings</dt><dd class="num text-base font-semibold">${fmt(now.cnt)}</dd></div><div><dt class="text-muted">Abnormal</dt><dd class="num text-base font-semibold ${now.abnormal ? "text-st-no" : ""}">${now.abnormal ? fmt(now.abnormal) : "–"}</dd></div></dl>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3"><span class="text-[13px] font-medium">Qty QAD</span>${field(now)}</div>
+        <p class="mt-2 text-xs text-muted">Status OK bila Qty WMS, Counthings, dan QAD sama. Ketuk Simpan setelah mengisi.</p>`
+      : `<div class="grid place-items-center gap-1 p-6 text-center text-[13px] text-muted"><b class="text-ink">Belum ada voucher untuk Shift ${esc(cur.sh)} hari ini</b>Pukul ${shiftWindow(cur.sh)}. Rekap muncul setelah data shift ini diimpor.</div>`;
+    return `${head}${warn}<section class="card p-4">${body}</section>`;
+  }
+
+  const list = S.qadMiss ? missing : past;
+  const chk = `<label class="mb-3 flex items-center gap-2 text-[13px]"><input type="checkbox" class="size-4" data-chg="qadmiss"${S.qadMiss ? " checked" : ""}>Tampilkan hanya yang belum diisi (${missing.length})</label>`;
+  if (!list.length) return `${head}${chk}<div class="card grid place-items-center gap-1 p-8 text-center text-[13px] text-muted"><b class="text-ink">${S.qadMiss ? "Semua shift sebelumnya sudah diisi" : "Belum ada riwayat"}</b>${S.qadMiss ? "Tidak ada QAD yang terlewat." : "Riwayat muncul setelah shift berganti."}</div>`;
+  return `${head}${chk}<section class="card overflow-hidden">
+    <div class="hidden overflow-x-auto md:block"><table class="w-full"><thead><tr><th>Tanggal</th><th>Shift</th><th class="text-right">Qty WMS</th><th class="text-right">Counthings</th><th class="text-right">Abnormal</th><th>Status</th><th class="text-right">Qty QAD</th></tr></thead><tbody>
+    ${list.map((o) => `<tr><td class="whitespace-nowrap font-medium">${fD(o.tgl)}</td><td>${esc(o.sh)}</td><td class="num text-right">${fmt(o.wms)}</td><td class="num text-right">${fmt(o.cnt)}</td><td class="num text-right ${o.abnormal ? "text-st-no" : ""}">${o.abnormal ? fmt(o.abnormal) : "–"}</td><td><span class="badge ${QB[o.status]}">${o.status}</span></td><td class="text-right">${field(o)}</td></tr>`).join("")}
     </tbody></table></div>
-    <div class="divide-y divide-line md:hidden">${qr.map((o) => `<div class="grid gap-2 p-3"><div class="flex items-center justify-between gap-2"><b class="text-[13px]">${fD(o.tgl)} · Shift ${esc(o.sh)}</b><span class="badge ${QB[o.status]}">${o.status}</span></div>
+    <div class="divide-y divide-line md:hidden">${list.map((o) => `<div class="grid gap-2 p-3"><div class="flex items-center justify-between gap-2"><b class="text-[13px]">${fD(o.tgl)} · Shift ${esc(o.sh)}</b><span class="badge ${QB[o.status]}">${o.status}</span></div>
       <dl class="grid grid-cols-3 gap-2 text-xs"><div><dt class="text-muted">Qty WMS</dt><dd class="num text-sm font-semibold">${fmt(o.wms)}</dd></div><div><dt class="text-muted">Counthings</dt><dd class="num text-sm font-semibold">${fmt(o.cnt)}</dd></div><div><dt class="text-muted">Abnormal</dt><dd class="num text-sm font-semibold ${o.abnormal ? "text-st-no" : ""}">${o.abnormal ? fmt(o.abnormal) : "–"}</dd></div></dl>
-      <label class="flex items-center justify-between gap-3 text-xs text-muted">Qty QAD ${qadInput(o, "w-40")}</label></div>`).join("") || `<p class="p-4 text-[13px] text-muted">Belum ada data.</p>`}</div></section>`;
+      <div class="flex items-center justify-between gap-2 text-xs text-muted">Qty QAD ${field(o)}</div></div>`).join("")}</div></section>`;
 }
 
 export function tableView(): string {
@@ -250,22 +351,25 @@ export function tableView(): string {
   const pc = Math.max(1, Math.ceil(a.length / ps));
   if (S.pg > pc) S.pg = pc;
   if (S.pg < 1) S.pg = 1;
-  if (!a.length) return `<div class="card p-8 text-center text-[13px] text-muted"><b class="block text-sm text-ink">Tidak ada data</b>Coba ubah filter atau kata kunci.</div>`;
+  if (!a.length) {
+    const done = f.st === "fu" && !f.q && !f.item;
+    return `<div class="card grid place-items-center gap-3 px-6 py-10 text-center"><span class="grid size-11 place-items-center rounded-full ${done ? "bg-st-ok-bg text-st-ok" : "bg-hover text-muted"}">${icon(done ? "check" : "list", "size-5")}</span><div><b class="block text-sm text-ink">${done ? "Tidak ada yang perlu ditindaklanjuti" : "Tidak ada voucher yang cocok"}</b><span class="mt-0.5 block text-[13px] text-muted">${done ? "Semua voucher di cakupan ini sudah beres." : "Coba ubah filter atau kata kunci."}</span></div><button class="btn" data-act="clear" data-k="all">${done ? "Lihat semua voucher" : "Reset filter"}</button></div>`;
+  }
   const s = a.slice((S.pg - 1) * ps, S.pg * ps);
   const mark = (r: Row) => (notes[r.no]?.done ? ` · <span class="text-st-ok">✓ sudah dicek</span>` : notes[r.no]?.note ? " · catatan" : "");
-  const pg = (k: string, label: string, dis: boolean) => `<button class="btn btn-sm" data-act="pg" data-k="${k}"${dis ? " disabled" : ""}>${label}</button>`;
-  return `<div class="card overflow-hidden"><div class="hidden overflow-x-auto md:block"><table class="w-full"><thead><tr><th>Voucher</th><th>No Lori</th><th class="hidden lg:table-cell">PIC</th><th class="hidden lg:table-cell">Tanggal</th><th class="hidden lg:table-cell">Grup · Shift</th><th class="text-right">WMS</th><th class="text-right">Count</th><th class="text-right">Selisih</th><th>Keterangan</th></tr></thead><tbody>
-  ${s.map((r) => `<tr class="cursor-pointer hover:bg-hover" tabindex="0" data-act="open" data-no="${esc(r.no)}"><td><div class="font-mono font-semibold">${esc(r.no)}</div><div class="max-w-64 truncate text-xs text-muted">${esc(r.item ? shortItem(r.item) : "Foto tanpa voucher")}${r.dup ? ` · <span class="text-st-no">foto ganda ×${r.n}</span>` : ""}${mark(r)}</div></td>
-    <td class="font-mono">${r.lo ? esc(r.lo) : "–"}</td><td class="hidden font-mono lg:table-cell">${r.pic ? esc(r.pic) : "–"}</td><td class="num hidden whitespace-nowrap lg:table-cell">${r.tgl ? fD(r.tgl) : "–"}</td><td class="hidden lg:table-cell">${r.gr ? `${esc(r.gr)} · ${esc(r.sh)}` : "–"}</td>
-    <td class="num text-right">${r.qty == null ? "–" : fmt(r.qty)}</td><td class="num text-right">${r.cnt == null ? "–" : fmt(r.cnt)}</td><td class="num text-right ${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</td><td>${badge(r.st)}</td></tr>`).join("")}
+  const pg = (k: string, label: string, dis: boolean) => `<button class="btn btn-sm min-w-11" data-act="pg" data-k="${k}"${dis ? " disabled" : ""}>${label}</button>`;
+  return `<div class="card overflow-hidden"><div class="hidden overflow-x-auto md:block"><table class="w-full"><thead><tr><th>Voucher</th><th>Lori · PIC</th><th class="hidden lg:table-cell">Tanggal · Shift</th><th class="text-right">WMS</th><th class="text-right">Count</th><th class="text-right">Selisih</th><th>Keterangan</th></tr></thead><tbody>
+  ${s.map((r) => `<tr class="sbar cursor-pointer hover:bg-hover" data-st="${r.st}" tabindex="0" data-act="open" data-no="${esc(r.no)}"><td><div class="font-mono font-semibold">${esc(r.no)}</div><div class="max-w-64 truncate text-xs text-muted">${esc(r.item ? shortItem(r.item) : "Foto tanpa voucher")}${r.dup ? ` · <span class="text-st-no">foto ganda ×${r.n}</span>` : ""}${mark(r)}</div></td>
+    <td><div class="font-mono">${r.lo ? esc(r.lo) : "–"}</div><div class="font-mono text-xs text-muted">${r.pic ? esc(r.pic) : "–"}</div></td><td class="hidden whitespace-nowrap lg:table-cell"><div>${r.tgl ? fD(r.tgl) : "–"}</div><div class="text-xs text-muted">${r.gr ? `Grup ${esc(r.gr)} · Shift ${esc(r.sh)}` : "–"}</div></td>
+    <td class="num text-right">${r.qty == null ? "–" : fmt(r.qty)}</td><td class="num text-right">${r.cnt == null ? "–" : fmt(r.cnt)}</td><td class="num text-right ${r.d == null ? "text-faint" : r.d === 0 ? "text-faint" : `font-semibold ${dcls(r.d)}`}">${r.d == null ? "–" : sgn(r.d)}</td><td>${badge(r.st)}</td></tr>`).join("")}
   </tbody></table></div>
-  <ul class="divide-y divide-line md:hidden">${s.map((r) => `<li><button class="grid w-full gap-1.5 p-3 text-left active:bg-hover" data-act="open" data-no="${esc(r.no)}">
+  <ul class="divide-y divide-line md:hidden">${s.map((r) => `<li class="sbar" data-st="${r.st}"><button class="grid w-full gap-1.5 p-3 text-left active:bg-hover" data-act="open" data-no="${esc(r.no)}">
     <span class="flex items-center justify-between gap-2"><span class="font-mono text-base font-bold">${esc(r.no)}</span>${badge(r.st)}</span>
     <span class="text-xs text-muted">${esc(r.item ? shortItem(r.item) : "Foto tanpa voucher")}${r.lo ? ` · ${esc(r.lo)}` : ""}${r.gr ? ` · Grup ${esc(r.gr)} · Shift ${esc(r.sh)}` : ""}${r.dup ? ` · <span class="text-st-no">foto ganda ×${r.n}</span>` : ""}${mark(r)}</span>
-    <span class="grid grid-cols-3 gap-2 text-xs"><span><span class="block text-muted">WMS</span><b class="num text-sm">${r.qty == null ? "–" : fmt(r.qty)}</b></span><span><span class="block text-muted">Count</span><b class="num text-sm">${r.cnt == null ? "–" : fmt(r.cnt)}</b></span><span><span class="block text-muted">Selisih</span><b class="num text-sm ${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</b></span></span></button></li>`).join("")}</ul>
-  <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2 text-sm"><span class="num text-muted">Menampilkan <b class="text-ink">${fmt((S.pg - 1) * ps + 1)}–${fmt((S.pg - 1) * ps + s.length)}</b> dari <b class="text-ink">${fmt(a.length)}</b> voucher</span>
+    ${r.st === "ok" ? `<span class="num text-xs text-muted">${fmt(r.qty ?? 0)} → ${fmt(r.cnt ?? 0)} · tanpa selisih</span>` : `<span class="grid grid-cols-3 gap-2 text-xs"><span><span class="block text-muted">WMS</span><b class="num text-sm">${r.qty == null ? "–" : fmt(r.qty)}</b></span><span><span class="block text-muted">Count</span><b class="num text-sm">${r.cnt == null ? "–" : fmt(r.cnt)}</b></span><span><span class="block text-muted">Selisih</span><b class="num text-sm ${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</b></span></span>`}</button></li>`).join("")}</ul>
+  <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2 text-sm"><span class="tnum text-muted">Menampilkan <b class="text-ink">${fmt((S.pg - 1) * ps + 1)}–${fmt((S.pg - 1) * ps + s.length)}</b> dari <b class="text-ink">${fmt(a.length)}</b> voucher</span>
     <div class="flex flex-wrap items-center gap-2"><select class="inp h-8" data-chg="ps" aria-label="Baris per halaman">${[25, 50, 100, 200].map((n) => `<option value="${n}"${n === ps ? " selected" : ""}>${n} / halaman</option>`).join("")}</select>
-    ${pc > 1 ? `${pg("first", "«", S.pg === 1)}${pg("prev", "‹ Sebelumnya", S.pg === 1)}<span class="num font-semibold">${S.pg} / ${pc}</span>${pg("next", "Berikutnya ›", S.pg === pc)}${pg("last", "»", S.pg === pc)}` : ""}</div></div></div>`;
+    ${pc > 1 ? `${pg("first", "«", S.pg === 1)}${pg("prev", "‹<span class=\"hidden sm:inline\"> Sebelumnya</span>", S.pg === 1)}<span class="num font-semibold">${S.pg} / ${pc}</span>${pg("next", "<span class=\"hidden sm:inline\">Berikutnya </span>›", S.pg === pc)}${pg("last", "»", S.pg === pc)}` : ""}</div></div></div>`;
 }
 
 // ------------------------------------------------------------------- drawer
@@ -283,15 +387,14 @@ export function drawerView(): string {
   <div class="flex-1 overflow-y-auto p-4">
     ${i >= 0 ? `<div class="mb-3 flex items-center justify-between text-sm"><button class="btn btn-sm" data-act="nav" data-d="-1"${i === 0 ? " disabled" : ""}>‹ Sebelumnya</button><span class="num text-muted">${i + 1} dari ${fmt(list.length)}</span><button class="btn btn-sm" data-act="nav" data-d="1"${i === list.length - 1 ? " disabled" : ""}>Berikutnya ›</button></div>` : ""}
     <div class="mb-3 flex gap-2">${badge(r.st)}${n.done ? `<span class="badge bg-st-ok-bg text-st-ok">Sudah dicek</span>` : ""}</div>
-    <div class="grid grid-cols-2 gap-2">${kv("Qty WMS", r.qty == null ? "–" : fmt(r.qty))}${kv("Count foto", r.cnt == null ? "–" : fmt(r.cnt))}${kv("Selisih", `<span class="${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</span>`)}${kv("Jumlah foto", String(r.n))}
-      ${kv("Tanggal", r.tgl ? fD(r.tgl) : "–")}${kv("Grup · Shift", r.gr ? `${esc(r.gr)} · ${esc(r.sh)}` : "–")}${kv("PIC timbang", esc(r.pic || "–"))}${kv("Mesin", esc(r.mc || "–"))}${kv("No lori", esc(r.lo || "–"))}${kv("Waktu foto", esc(r.ft || "–"))}</div>
-    ${kv("Nama foto", esc(r.fn || "–")).replace("rounded-lg", "mt-2 rounded-lg")}
+    <div class="grid grid-cols-3 gap-2">${kv("Qty WMS", r.qty == null ? "–" : fmt(r.qty))}${kv("Count foto", r.cnt == null ? "–" : fmt(r.cnt))}${kv("Selisih", `<span class="${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</span>`)}</div>
     ${r.dup ? `<p class="mt-3 text-sm text-muted">Foto ganda ×${r.n} (count: ${esc(r.dup)}), dihitung 1.</p>` : ""}
-    <div class="mt-4 flex gap-3 rounded-lg border p-3 text-sm ${tone}">${icon(r.st === "ok" ? "check" : "info", "mt-0.5")}<div class="text-ink"><b>${esc(STATUS_HELP[r.st][0])}</b><div class="mt-1 text-ink-2">${r.st === "ok" ? esc(STATUS_HELP[r.st][1]) : "<b>Tindakan:</b> " + esc(STATUS_HELP[r.st][1])}</div></div></div>
-    <label class="mt-4 block text-sm font-medium" for="note">Catatan / penjelasan selisih</label>
-    <select class="inp mt-1 block w-full" data-chg="reason" aria-label="Alasan umum"><option value="">Pilih alasan cepat…</option>${["Foto diulang", "Voucher dikoreksi", "Qty salah hitung", "Lori belum difoto", "Salah shift / tanggal"].map((x) => `<option>${x}</option>`).join("")}</select>
-    <textarea id="note" rows="3" class="inp mt-1 block h-auto w-full py-2" placeholder="Mis. foto diulang, voucher dikoreksi, dll.">${esc(n.note || "")}</textarea>
-    ${n.by ? `<p class="mt-1 text-xs text-muted">Terakhir oleh ${esc(n.by)} · ${fDT(n.at || "")}</p>` : ""}</div>
+    <div class="mt-3 flex gap-3 rounded-lg border p-3 text-sm ${tone}">${icon(r.st === "ok" ? "check" : "info", "mt-0.5")}<div class="text-ink"><b>${esc(STATUS_HELP[r.st][0])}</b><div class="mt-1 text-ink-2">${r.st === "ok" ? esc(STATUS_HELP[r.st][1]) : "<b>Tindakan:</b> " + esc(STATUS_HELP[r.st][1])}</div></div></div>
+    <label class="mt-5 block text-sm font-medium" for="note">Catatan / penjelasan selisih</label>
+    <select class="inp mt-1 block w-full" data-chg="quicknote" aria-label="Isi cepat catatan"><option value="">Isi cepat catatan…</option>${QUICK.map((q) => `<option>${q}</option>`).join("")}</select>
+    <textarea id="note" rows="3" class="inp mt-2 block h-auto w-full py-2" placeholder="Mis. foto diulang, voucher dikoreksi, dll.">${esc(n.note || "")}</textarea>
+    ${n.by ? `<p class="mt-1 text-xs text-muted">Terakhir oleh ${esc(n.by)} · ${fDT(n.at || "")}</p>` : ""}
+    <details class="mt-5 rounded-lg border border-line"><summary class="tap cursor-pointer px-3 py-2.5 text-sm font-medium">Rincian voucher</summary><dl class="divide-y divide-line border-t border-line text-[13px]">${([["Jumlah foto", String(r.n)], ["Tanggal", r.tgl ? fD(r.tgl) : "–"], ["Grup · Shift", r.gr ? `${esc(r.gr)} · ${esc(r.sh)}` : "–"], ["PIC timbang", esc(r.pic || "–")], ["Mesin", esc(r.mc || "–")], ["No lori", esc(r.lo || "–")], ["Waktu foto", esc(r.ft || "–")], ["Nama foto", esc(r.fn || "–")]] as const).map(([l, v]) => `<div class="flex justify-between gap-4 px-3 py-2"><dt class="shrink-0 text-muted">${l}</dt><dd class="num break-all text-right">${v}</dd></div>`).join("")}</dl></details></div>
   <div class="safe-b grid gap-2 border-t border-line px-4 pt-4"><button class="btn btn-primary h-12 text-base" data-act="save-next">Simpan &amp; berikutnya</button><div class="grid grid-cols-2 gap-2"><button class="btn h-12" data-act="save">Simpan</button>${isLead(S.me) && r.st !== "ok" ? `<button class="btn h-12" data-act="done">${isDone(r, S.notes) ? "Buka kembali" : "Sudah dicek ›"}</button>` : ""}</div></div>`;
 }
 

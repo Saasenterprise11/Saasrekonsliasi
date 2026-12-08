@@ -85,6 +85,45 @@ Hanya foto yang punya angka count yang bisa dipilih. Voucher dengan foto ganda d
 
 ---
 
+### Nama foto dan foto ganda — mesin ts-3 / Rust
+
+**Membaca nomor voucher dari nama foto.** Laporan WMS tetap dibaca ketat seperti v4. Nama foto (dibuat manusia/kamera) dibaca dua tahap:
+1. Aturan v4: nama diawali 7 angka (spasi di depan diabaikan), contoh `4033996`, `4033996(1)`, `4033996.JPG`.
+2. Bila tahap 1 gagal: diambil satu-satunya deretan **tepat 7 angka** di mana pun dalam nama, contoh `IMG_4033996.jpg`, `No 4033996 (2)`, `'4033996`. Deretan yang lebih panjang atau pendek diabaikan (mis. `IMG_20261207_080500` bukan voucher). Bila ada dua nomor berbeda dalam satu nama (mis. `foto 4033007 dan 4033008`), nama itu dinyatakan tidak terbaca agar tidak salah cocok.
+Nama yang tetap tidak terbaca ditampilkan lengkap di menu Data ("N nama foto tidak terbaca") dan diabaikan.
+
+**Foto ganda (satu nomor voucher, beberapa foto/baris).** Tiga aturan, dipilih di menu Data:
+
+| Aturan | Cara memilih | Catatan |
+|---|---|---|
+| **Foto terbaru** (bawaan) | Foto dengan waktu paling baru; waktu sama/tak terbaca: baris yang lebih belakang | Bila foto terbaru gagal terbaca count-nya, statusnya **OCR gagal**; foto lama tidak dipakai diam-diam |
+| Terbaru yang terbaca (v4) | Foto terbaru di antara yang count-nya terbaca | Perilaku asli v4 |
+| Count terbesar | Count terbesar | Perilaku asli v4 |
+
+Pilihan tersimpan per perangkat; pengguna lama otomatis beralih ke bawaan baru "Foto terbaru".
+
+Format waktu juga mengenali bulan berbentuk nama: `7 Des 2026 08:05`, `07-Okt-2026 14.30`, `Rabu, 7 Desember 2026 8:05 PM`, dan jam dengan titik (`08.05`).
+
+### Pembacaan waktu foto (kolom Tanggal Foto) — mesin ts-2 / Rust
+
+Mode "terakhir difoto" memilih foto berdasarkan waktu. Mesin membaca waktu dengan aturan berikut (hasilnya diuji identik di TypeScript dan Rust dengan `fixtures/time-vectors.json`):
+
+| Bentuk | Contoh | Keterangan |
+|---|---|---|
+| ISO | `2026-12-07 15:00`, `2026-12-07T15:00:09` | Pasti (tahun-bulan-hari). Disarankan. |
+| Bergaris miring | `12/07/2026 3:00 PM`, `07/12/2026 15:00:09` | Bulan/hari/tahun atau hari/bulan/tahun, lihat di bawah. AM/PM dan detik dikenali. |
+| Nomor seri Excel | `46363.3368` | Dihitung sebagai hari sejak 1899-12-30, tanpa pengaruh zona waktu. |
+| Tidak terbaca | kosong, `25:00`, `13/13/2026` | Waktu = 0 (dianggap paling lama). |
+
+Urutan tanggal bergaris miring **disimpulkan dari seluruh data**: bila ada angka pertama > 12 (mis. `20/11/2026`) berarti hari/bulan; bila ada angka kedua > 12 (mis. `11/20/2026`) berarti bulan/hari. Bila semua ≤ 12, dipakai bulan/hari (sama seperti v4) dan urutannya dianggap ambigu.
+
+Peringatan tambahan (selalu di belakang peringatan v4, tidak mengubah hasil v4):
+- **Format tanggal foto tidak konsisten**: ada bukti hari/bulan dan bulan/hari sekaligus.
+- **N voucher berfoto ganda tanpa waktu foto yang terbaca**: foto terakhir dipilih berdasarkan urutan baris, bukan waktu.
+- **N voucher berfoto ganda bergantung pada format tanggal**: pilihan foto berubah bila tanggal dibaca hari/bulan. Saran: pakai format tahun-bulan-hari.
+
+Kontrak pengujian: baris hasil dan peringatan v4 identik dengan kode asli v4 pada 60 kasus acak; peringatan tambahan identik di TypeScript dan Rust (`fixtures/ext-issues.json`); 8 tes properti (acak) menjaga invarian (satu status sah per voucher, selisih = count − qty, hasil tidak bergantung pada urutan baris, idempoten); anggaran kecepatan 50.000 voucher < 1,5 detik (terukur ±165 ms).
+
 ## 5. Status rekonsiliasi
 
 Dihitung per voucher. `selisih = count foto − qty WMS`.
@@ -182,6 +221,18 @@ Qty QAD tersimpan di perangkat per kunci `tanggal|shift`. Team Shift hanya melih
 | Isi Qty QAD | Tidak | Ya | Ya |
 | Ekspor CSV | Tidak | Ya | Ya |
 | Kelola pengguna dan kebijakan | Tidak | Tidak | Ya |
+
+Tampilan per peran (rekon-pro):
+
+| | Team Shift | Supervisor | Admin |
+|---|---|---|---|
+| Menu | Tugas saya, Rekap QAD (lihat) | Daftar, Ringkasan, Rekap QAD, Data | sama dengan Supervisor |
+| Beranda | "Tugas hari ini": angka besar voucher yang perlu ditangani + progres beres | "Antrian tindak lanjut": kartu antrian per grup A–D (klik = filter) + KPI | "Rekonsiliasi voucher": KPI + status data (peringatan, Google Sheet) |
+| Tampilan awal daftar | Perlu tindak lanjut | Perlu tindak lanjut | Semua |
+| Import / Google Sheet | Tidak ada | Ya | Ya |
+| Reset data | Tidak | Tidak | Ya |
+
+Filter awal "Perlu tindak lanjut" untuk Shift dan Supervisor bukan filter yang perlu dihapus (tidak muncul sebagai chip); pindah ke tab "Semua" untuk melihat semuanya.
 
 Login:
 - Pilih nama. **PIN bersifat opsional** (kebijakan "Wajib PIN", default mati). PIN awal akun bawaan adalah `1234`.
