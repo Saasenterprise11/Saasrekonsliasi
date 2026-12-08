@@ -6,6 +6,7 @@ import {
   GROUPS, ROLE_LABEL, STATUS_HELP, STATUS_KEYS, STATUS_LABEL, type Role,
   canImport, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, currentShift, defaultFilters, qadLocked, shiftDay, shiftWindow,
 } from "../domain";
+import { isClosed } from "../merge";
 import { S, SYNC_EVERY_MS } from "../state";
 import { dcls, esc, fD, fDT, fmt, icon, pctS, sgn, shortItem, type IconName } from "./format";
 
@@ -95,6 +96,23 @@ export function shell(content: string): string {
 
 // --------------------------------------------------------------------- data
 
+/** Ringkasan upload voucher terakhir: apa yang baru, dilewati (sudah Close), atau diperbarui. */
+const uploadSummary = () => {
+  const u = S.vsum;
+  if (!u) return "";
+  const chip = (n: number | undefined, label: string, cls = "bg-hover text-ink-2") => (n ? `<span class="badge ${cls}">${fmt(n)} ${label}</span>` : "");
+  const body = u.mode === "replace"
+    ? chip(u.total, "voucher dimuat (data lama diganti)")
+    : `${chip(u.added, "baru", "bg-st-ok-bg text-st-ok")}${chip(u.skippedClosed, "sudah Close, dilewati")}${chip(u.updated, "diperbarui")}${chip(u.promoted, "naik jadi Close", "bg-st-ok-bg text-st-ok")}${chip(u.unchanged, "tidak berubah")}`;
+  return `<div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted" role="status"><span>Upload terakhir (${esc(u.file)}):</span>${body}${chip(u.collapsed, "baris ganda digabung")}<span>· total ${fmt(u.after)} voucher</span></div>`;
+};
+
+/** Voucher yang belum Close di WMS: angkanya masih bisa berubah. */
+const wmsChip = (no: string) => {
+  const vs = S.v.find((x) => x.k === no)?.vs;
+  return vs && !isClosed(vs) ? `<span class="badge bg-st-wl-bg text-st-wl" title="Voucher belum Close di WMS; qty masih bisa berubah">WMS: ${esc(vs)}</span>` : "";
+};
+
 const syncClock = () => (S.sync.last ? new Date(S.sync.last).toLocaleTimeString("id-ID") : "");
 
 /** Status sumber rekap foto: dipakai di kartu Data dan di strip halaman utama. */
@@ -134,6 +152,9 @@ export function dataView(): string {
   <div class="card p-4">
     <h2 class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Langkah 1 · Laporan voucher</h2>
     ${dz("fv", 1, S.v.length > 0, "Laporan Voucher", `${fmt(S.v.length)} voucher dimuat`, "Pilih file .xlsx dari WMS")}
+    <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">Saat upload
+      <select class="inp h-8" data-chg="uploadmode" aria-label="Mode upload voucher"><option value="merge"${S.um === "merge" ? " selected" : ""}>gabungkan (tidak dobel)</option><option value="replace"${S.um === "replace" ? " selected" : ""}>ganti semua data</option></select></div>
+    ${uploadSummary()}
     <div class="mt-5"><h2 class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Langkah 2 · Rekap foto</h2></div>
     ${isLead(S.me) ? sheetBlock() : ""}
     <details class="mt-3 rounded-lg border border-line p-3"${isLead(S.me) ? "" : " open"}><summary class="cursor-pointer text-sm font-medium">${isLead(S.me) ? "Cara lain: unggah file atau tempel" : "Unggah file atau tempel"}</summary>
@@ -216,6 +237,9 @@ export function homeView(): string {
     return h + `<div class="card grid place-items-center gap-3 px-6 py-12 text-center"><span class="grid size-12 place-items-center rounded-full bg-brand-50 text-brand">${icon("file", "size-6")}</span><div><b class="block text-base text-ink">Belum ada data untuk direkonsiliasi</b><span class="mx-auto mt-1 block max-w-sm text-[13px] text-muted">Muat laporan voucher dari WMS dan rekap foto Counthings. Hasil tampil otomatis setelah keduanya masuk.</span></div><div class="flex flex-wrap justify-center gap-2"><a class="btn btn-primary" href="#/data">Import data</a><button class="btn" data-act="demo">Coba data contoh</button></div></div>`;
   }
 
+  // Penyebab utama kenapa tidak ada yang cocok (mis. rekap foto belum menjangkau nomor voucher): jangan sampai terlewat.
+  const cause = S.checks.find((i) => i.lv === "err");
+  if (cause) h += `<a href="#/data" class="mb-3 flex gap-3 rounded-lg border p-3 text-sm ${ISSUE_BOX.err}" role="alert">${icon("alert", "mt-0.5 size-4 shrink-0")}<div class="min-w-0 text-ink"><b>${esc(cause.t)}</b><div class="text-ink-2">${esc(cause.d)}</div><div class="mt-1 font-medium">${esc(cause.fx)} · Lihat diagnosa →</div></div></a>`;
   if (me.role !== "shift") h += `<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">${S.demo ? `<span class="badge bg-st-wl-bg text-st-wl">DATA CONTOH</span><span class="text-muted">Bukan data asli.</span>` : `<span class="badge bg-st-ok-bg text-st-ok">Data aktif</span>`}
     <span class="tnum text-muted">${fmt(S.v.length)} voucher · ${fmt(uniquePhotoCount(S.f))} foto${S.at ? ` · dimuat ${fDT(S.at)}` : ""}</span>${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0) ? `<a href="#/data" class="badge hit bg-st-wl-bg text-st-wl" title="Lihat penjelasan dan solusinya">${S.checks.filter((i) => i.lv !== "ok").length + (S.storeErr ? 1 : 0)} peringatan data</a>` : ""}${S.sync.url ? `<span class="flex items-center gap-1.5 text-xs text-muted">· Google Sheet: ${syncStatus()}</span>` : isLead(me) ? `<a class="hit text-xs font-medium text-brand" href="#/data">· Hubungkan Google Sheet</a>` : ""}</div>`;
   // KPI: satu strip, bukan empat kartu
@@ -390,7 +414,7 @@ export function drawerView(): string {
   return `<div class="flex items-center gap-3 border-b border-line p-4"><div class="min-w-0 flex-1"><h2 id="drTitle" class="font-mono text-lg font-bold">${esc(r.no)}</h2><div class="truncate text-sm text-muted">${esc(r.item || "Foto tanpa voucher")}</div></div><button class="btn btn-sm" data-act="close" aria-label="Tutup">${icon("x")}</button></div>
   <div class="flex-1 overflow-y-auto p-4">
     ${i >= 0 ? `<div class="mb-3 flex items-center justify-between text-sm"><button class="btn btn-sm" data-act="nav" data-d="-1"${i === 0 ? " disabled" : ""}>‹ Sebelumnya</button><span class="num text-muted">${i + 1} dari ${fmt(list.length)}</span><button class="btn btn-sm" data-act="nav" data-d="1"${i === list.length - 1 ? " disabled" : ""}>Berikutnya ›</button></div>` : ""}
-    <div class="mb-3 flex gap-2">${badge(r.st)}${n.done ? `<span class="badge bg-st-ok-bg text-st-ok">Sudah dicek</span>` : ""}</div>
+    <div class="mb-3 flex flex-wrap gap-2">${badge(r.st)}${n.done ? `<span class="badge bg-st-ok-bg text-st-ok">Sudah dicek</span>` : ""}${wmsChip(r.no)}</div>
     <div class="grid grid-cols-3 gap-2">${kv("Qty WMS", r.qty == null ? "–" : fmt(r.qty))}${kv("Count foto", r.cnt == null ? "–" : fmt(r.cnt))}${kv("Selisih", `<span class="${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</span>`)}</div>
     ${r.dup ? `<p class="mt-3 text-sm text-muted">Foto ganda ×${r.n} (count: ${esc(r.dup)}), dihitung 1.</p>` : ""}
     <div class="mt-3 flex gap-3 rounded-lg border p-3 text-sm ${tone}">${icon(r.st === "ok" ? "check" : "info", "mt-0.5")}<div class="text-ink"><b>${esc(STATUS_HELP[r.st][0])}</b><div class="mt-1 text-ink-2">${r.st === "ok" ? esc(STATUS_HELP[r.st][1]) : "<b>Tindakan:</b> " + esc(STATUS_HELP[r.st][1])}</div></div></div>

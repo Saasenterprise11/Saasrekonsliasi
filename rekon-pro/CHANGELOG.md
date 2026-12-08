@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 5.15.0 — 2026-12-09
+**Diagnosis pencocokan + upload tanpa dobel.**
+- **Diagnosa otomatis** ("kenapa tidak cocok?"): membandingkan rentang nomor voucher dengan rentang nomor foto. Bila rekap belum menjangkau nomor voucher (mis. voucher 4039123–4039217, foto terbaru hanya 4034062), muncul sebagai **banner di beranda** dan di urutan teratas "Pemeriksaan data", lengkap dengan sebab dan solusi. Juga mendeteksi cakupan foto rendah, selisih sistematis (mis. count selalu 0,5 × qty = beda satuan), voucher belum Close, dan qty 0.
+- **Upload voucher tanpa dobel:** mode "gabungkan" (bawaan) memakai nomor voucher sebagai kunci. Voucher yang sudah **Close** tidak diubah atau digandakan (qty berbeda dilaporkan sebagai konflik); belum Close → diperbarui; naik jadi Close → diperbarui. Baris bernomor sama di dalam satu file digabung (Close didahulukan). Mode "ganti semua data" tetap ada. Ringkasan upload tampil (baru, dilewati, diperbarui).
+- Status WMS ("Selesai Timbang", dst) tampil di detail voucher bila belum Close.
+- Uji skala nyata `e2e-real-scale.py`: laporan WMS asli + Sheet tiruan 19.586 baris dengan 6 jenis selisih disuntik; semuanya terdeteksi; hasil tampil ±280 ms.
+- Tes: merge (14, termasuk invarian acak), diagnosa (10). Total 207 tes unit.
+
 ## 5.3.2
 - Sinkron Sheet: bandingkan baris terbaca dengan "Total Foto" di ringkasan sheet; bila kurang dari 98% tampil peringatan di status, log, dan label "Data tidak lengkap".
 

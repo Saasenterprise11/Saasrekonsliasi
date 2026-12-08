@@ -27,6 +27,8 @@ export interface Voucher {
   lo: string;
   pic: string;
   qty: number;
+  /** Status Voucher dari WMS ("Close", "Selesai Timbang", …). Diisi oleh impor; tidak dipakai mesin hitung. */
+  vs?: string;
 }
 
 export interface RawPhoto {
