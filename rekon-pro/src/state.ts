@@ -3,6 +3,7 @@ import { newestPhotos } from "./recent";
 import type { DateOrderOpt, DupMode, Engine, Issue, Photo, Row, Voucher } from "./engine/types";
 import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
 import { demoData } from "./demo";
+import { qualityIssues } from "./quality";
 import { type SyncFailure, SYNC_MESSAGES, csvToRows, firstBlankNameRow, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
 import { ingestPaste, ingestPhotoRows, ingestVouchers, readSheet } from "./ingest";
 
@@ -130,7 +131,7 @@ export function initState(engine: Engine) {
 export function recalc() {
   if (S.v.length && S.f.length) {
     const out = S.engine.reconcile({ vouchers: S.v, photos: S.f, mode: S.md, date_order: S.dof });
-    S.rows = out.rows; S.bad = out.bad; S.outOfRange = out.out_of_range; S.checks = out.issues;
+    S.rows = out.rows; S.bad = out.bad; S.outOfRange = out.out_of_range; S.checks = [...out.issues, ...qualityIssues(out.rows)];
   } else {
     S.rows = []; S.bad = []; S.outOfRange = 0; S.checks = [];
   }

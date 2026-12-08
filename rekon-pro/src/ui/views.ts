@@ -1,5 +1,6 @@
 /** Tampilan sebagai string HTML (Tailwind). Semua teks dari data di-escape. */
 import type { Issue, Row, Status } from "../engine/types";
+import { dataScore } from "../quality";
 import {
   GROUPS, ROLE_LABEL, STATUS_HELP, STATUS_KEYS, STATUS_LABEL, type Role,
   canImport, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, currentShift, defaultFilters, qadLocked, shiftDay, shiftWindow,
@@ -146,7 +147,7 @@ export function dataView(): string {
     <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">Format tanggal foto di Sheet
       <select class="inp h-8" data-chg="dateorder" aria-label="Format tanggal foto"><option value="auto"${S.dof === "auto" ? " selected" : ""}>otomatis (disarankan)</option><option value="dmy"${S.dof === "dmy" ? " selected" : ""}>hari/bulan/tahun (19/10/2026)</option><option value="mdy"${S.dof === "mdy" ? " selected" : ""}>bulan/hari/tahun (10/19/2026)</option></select></div>
     ${list.length ? `<div class="mt-4 grid gap-2">${issues(list)}</div>` : ""}
-    ${ready ? `<h2 class="mb-2 mt-5 text-sm font-semibold">Pemeriksaan data</h2><div class="grid gap-2">${S.checks.length ? issues(S.checks) : issues([{ lv: "ok", t: "Data lolos semua pemeriksaan", d: "Tidak ada masalah ditemukan pada voucher maupun foto.", fx: "" }])}</div>
+    ${ready ? `<h2 class="mb-2 mt-5 flex items-center justify-between text-sm font-semibold">Pemeriksaan data<span class="badge ${dataScore(S.rows) >= 95 ? "bg-st-ok-bg text-st-ok" : "bg-st-ocr-bg text-st-ocr"}">Kualitas data ${dataScore(S.rows)}/100</span></h2><div class="grid gap-2">${S.checks.length ? issues(S.checks) : issues([{ lv: "ok", t: "Data lolos semua pemeriksaan", d: "Tidak ada masalah ditemukan pada voucher maupun foto.", fx: "" }])}</div>
       ${S.bad.length ? `<details class="mt-3 rounded-lg border border-line"><summary class="tap flex cursor-pointer items-center justify-between px-3 text-sm font-medium"><span>${fmt(S.bad.length)} nama foto tidak terbaca</span><span aria-hidden="true" class="text-faint">▾</span></summary><div class="border-t border-line p-3"><p class="text-xs text-muted">Nama foto harus memuat satu nomor voucher 7 angka, mis. <span class="font-mono">4033996</span>, <span class="font-mono">4033996(1)</span>, atau <span class="font-mono">IMG_4033996.jpg</span>. Foto di bawah ini diabaikan sampai namanya diperbaiki.</p><ul class="mt-2 max-h-56 divide-y divide-line overflow-auto rounded-md border border-line text-[13px]">${S.bad.slice(0, 100).map((n) => `<li class="break-all px-2.5 py-1.5 font-mono">${esc(n.trim() === "" ? "(kosong)" : n)}</li>`).join("")}</ul>${S.bad.length > 100 ? `<p class="mt-1 text-xs text-muted">Menampilkan 100 dari ${fmt(S.bad.length)}.</p>` : ""}<button class="btn btn-sm mt-2" data-act="copy-bad">Salin daftar</button></div></details>` : ""}
       <a class="btn btn-primary mt-4" href="#/">Lihat hasil rekonsiliasi</a>` : ""}
   </div>`;

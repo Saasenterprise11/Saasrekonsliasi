@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 5.3.0 — Pemeriksaan data lanjutan
+- `src/quality.ts`: peringatan count 0 (Qty > 0), foto ganda dengan count berbeda (+ berapa yang berubah status bila count terbesar), selisih ekstrem (≥3× / ≤⅓), voucher difoto ≥4×; skor "Kualitas data" 0–100 di halaman Data. Tidak mengubah status rekonsiliasi (paritas Rust/TS aman).
+
 ## 5.2.0 — Operator UX (mobile/tablet)
 - Dialog konfirmasi sendiri untuk Reset data (menggantikan confirm() bawaan), pesan sukses setelah reset.
 - Tombol simpan panel detail 48px; teks dasar 16px / tabel 15px di perangkat sentuh.
