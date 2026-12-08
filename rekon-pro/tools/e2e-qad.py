@@ -11,7 +11,7 @@ with sync_playwright() as p:
     for g in "ABCD":
         pg.click("[data-act=mopen]"); pg.select_option("#role-m",value="shift"); pg.select_option("#grp-m",value=g); pg.keyboard.press("Escape")
         pg.click("nav[aria-label='Menu utama']:visible [data-k=qad]"); pg.wait_for_timeout(250)
-        if pg.locator("text=sedang berjalan").count(): r["grup"]=g; break
+        if pg.locator("text=/Pukul .* sedang berjalan/").count(): r["grup"]=g; break
     r["now_card"]=pg.locator("text=Shift 1 · 04 Des 2026").count()>0
     inp=pg.locator("input[data-qad]:visible").first; key=inp.get_attribute("data-qad"); r["key_now"]=key
     r["save_disabled_when_empty"]=pg.locator("[data-act=qadsave]:visible").first.is_disabled()

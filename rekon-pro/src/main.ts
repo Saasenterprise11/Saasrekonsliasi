@@ -7,7 +7,7 @@ import {
 } from "./state";
 import { parseSheetUrl } from "./sheetSync";
 import { currentShift, qadLocked, exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
-import { dataView, drawerView, homeView, shell, skeletonView, tableView, toastView, menuPanelView } from "./ui/views";
+import { dataView, drawerView, homeView, shell, skeletonView, tableView, toastView, menuPanelView, UIS } from "./ui/views";
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel);
 
@@ -183,6 +183,7 @@ const CHG: Record<string, (el: HTMLInputElement | HTMLSelectElement) => void> = 
 };
 
 function bind() {
+  document.addEventListener("toggle", (e) => { const t = e.target as HTMLDetailsElement; if (t.id === "actlog") UIS.log = t.open; }, true);
   document.addEventListener("click", (e) => {
     const t = e.target as HTMLElement;
     // tutup menu Ekspor bila klik di luar atau memilih salah satu aksinya

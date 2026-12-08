@@ -73,6 +73,10 @@ Redesain "lembar kerja gudang" (audit ala unslop → arah → perbaikan bertahap
 - Refresh otomatis tidak menimpa data contoh. Pengaturan (link, on/off) tersimpan di perangkat.
 - Tes: `src/sheetSync.test.ts` (9), `tools/e2e-sheet-sync.py`.
 
+## 5.7.1 — 2026-12-07
+- Tab Rekap QAD kini fokus: hanya judul singkat + isian QAD (tanpa tombol Compare, log, KPI, dan filter dari tab lain). QAD tidak lagi terpengaruh filter tersembunyi.
+- Log "Rekap masuk?" dilipat jadi satu baris (status + total · baru); ketuk untuk melihat log lengkap. Daftar tugas naik ke atas layar ponsel.
+
 ## 5.7.0 — 2026-12-07
 - Penanda warna status di tepi kiri baris voucher (tabel dan daftar ponsel); status OK tidak diberi warna agar yang bermasalah menonjol.
 - KPI "Tingkat kesesuaian" kini punya progress bar dan warna hijau.

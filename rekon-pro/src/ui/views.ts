@@ -2,7 +2,7 @@
 import type { Issue, Row, Status } from "../engine/types";
 import {
   GROUPS, ROLE_LABEL, STATUS_HELP, STATUS_KEYS, STATUS_LABEL, type Role,
-  canImport, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, currentShift, qadLocked, shiftDay, shiftWindow,
+  canImport, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, currentShift, defaultFilters, qadLocked, shiftDay, shiftWindow,
 } from "../domain";
 import { S, SYNC_EVERY_MS } from "../state";
 import { dcls, esc, fD, fDT, fmt, icon, pctS, sgn, shortItem, type IconName } from "./format";
@@ -153,6 +153,7 @@ export function dataView(): string {
 // --------------------------------------------------------------------- home
 
 /** Log aktivitas ala terminal: Team Shift melihat apakah rekap dari Google Sheet sudah masuk. */
+export const UIS = { log: false };
 export function activityLogView(): string {
   const sy = S.sync;
   const hm = (iso: string) => (iso ? new Date(iso).toLocaleTimeString("en-GB", { hour12: false }) : "--:--:--");
@@ -169,9 +170,9 @@ export function activityLogView(): string {
     return `<li class="${c}"><span class="term-dim">${hm(e.t)}</span> ${t} ${esc(e.m)}${e.n && e.n > 1 ? ` <span class="term-dim">x${e.n}</span>` : ""}</li>`;
   }).join("");
   const via = sy.via || "-";
-  return `<section class="card mb-4 p-4" aria-label="Log aktivitas sistem">
-    <div class="flex items-center justify-between gap-3"><h2 class="text-xs font-semibold uppercase tracking-wider text-muted">Rekap masuk?</h2><span class="badge ${state[1]}" role="status">${state[0]}</span></div>
-    <ul class="term mt-3" aria-live="polite" aria-label="Log terminal">
+  return `<details id="actlog" class="card mb-4" aria-label="Log aktivitas sistem"${UIS.log ? " open" : ""}>
+    <summary class="tap flex cursor-pointer list-none items-center justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden"><span class="min-w-0"><span class="block text-xs font-semibold uppercase tracking-wider text-muted">Rekap masuk?</span><span class="tnum text-[13px] text-ink-2">total ${sy.verified ? fmt(sy.rows) : "-"} · baru ${sy.verified ? fmt(sy.fresh) : "-"}</span></span><span class="flex shrink-0 items-center gap-2"><span class="badge ${state[1]}" role="status">${state[0]}</span><span class="text-faint" aria-hidden="true">▾</span></span></summary>
+    <div class="px-4 pb-4"><ul class="term" aria-live="polite" aria-label="Log terminal">
       <li class="term-dim">$ tail -f rekap.log <span class="term-dim" data-clock aria-hidden="true"></span></li>
       <li>total <b>${sy.verified ? fmt(sy.rows) : "-"}</b> · baru <b class="${sy.fresh ? "term-ok" : ""}">${sy.verified ? fmt(sy.fresh) : "-"}</b></li>
       <li class="term-dim">terakhir ${esc(sy.lastPhoto || "-")}</li>
@@ -180,8 +181,8 @@ export function activityLogView(): string {
       <li class="term-dim">────────────────────</li>
       ${lines || `<li class="term-dim">(belum ada aktivitas)</li>`}
       <li class="term-ok"><span class="term-cur">_</span></li>
-    </ul>
-  </section>`;
+    </ul></div>
+  </details>`;
 }
 
 export function homeView(): string {
@@ -190,6 +191,9 @@ export function homeView(): string {
   const mi = "tap w-full px-3 py-2 text-left text-[13px] hover:bg-hover";
   const menu = ready && me.role === "shift" ? `<button class="btn" data-act="lori">Lori tanpa foto</button>` : ready ? `<details class="menu sm:relative"><summary class="btn list-none [&::-webkit-details-marker]:hidden">Ekspor <span aria-hidden="true" class="text-faint">▾</span></summary>
     <div class="absolute right-0 top-full z-20 mt-1 w-52 max-w-full rounded-md border border-line bg-surface py-1 shadow-md sm:top-auto sm:max-w-none"><button class="${mi}" data-act="lori">Lori tanpa foto</button><button class="${mi}" data-act="copy">Salin hasil (Sheet/Excel)</button>${isLead(me) ? `<button class="${mi}" data-act="csv">Ekspor CSV</button>` : ""}</div></details>` : "";
+  if (S.tab === "qad" && ready) {
+    return pageHead("Rekap QAD", me.role === "shift" ? `Grup ${esc(me.group)} · isi Qty QAD untuk shift yang sedang berjalan.` : "Qty QAD per shift dan riwayat pengisian.", "") + qadView();
+  }
   let h = pageHead(me.role === "shift" ? "Tugas hari ini" : me.role === "spv" ? "Antrian tindak lanjut" : "Rekonsiliasi voucher",
     me.role === "shift" ? `Grup ${esc(me.group)} · ${fD(shiftDay())}. Selesaikan voucher yang selisih atau belum ada foto.` : me.role === "spv" ? "Voucher yang belum beres, per grup dan shift. Tandai sudah dicek setelah ditindaklanjuti." : "Qty voucher WMS dibandingkan hasil counting foto. Kelola sumber data dan kesehatannya di sini.",
     `${S.sync.url ? `<button class="btn btn-primary" data-act="compare"${S.sync.status === "loading" ? " disabled" : ""}>${icon("sync", S.sync.status === "loading" ? "animate-spin" : "")}Compare</button>` : ""}${canImport(me) ? `<a class="btn ${ready || S.sync.url ? "" : "btn-primary"}" href="#/data">Import data</a>` : ""}${menu}`);
@@ -303,7 +307,7 @@ function summaryView(K: ReturnType<typeof kpis>): string {
 function qadView(): string {
   const { me, rows } = S;
   const cur = currentShift(), curKey = `${cur.tgl}|${cur.sh}`;
-  const all = qadRecap(rows, me, { ...S.filters, dt: "all" }, S.qad, true);
+  const all = qadRecap(rows, me, defaultFilters(), S.qad, true);
   const now = all.find((o) => o.key === curKey);
   const past = all.filter((o) => o.key < curKey).sort((x, y) => (x.key < y.key ? 1 : -1));
   const missing = past.filter((o) => o.status === "Belum diisi");
