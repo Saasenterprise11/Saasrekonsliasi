@@ -218,7 +218,7 @@ function bind() {
     const row = (e.target as HTMLElement).closest<HTMLElement>("tr[data-act='open']");
     if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openDrawer(String(row.dataset.no)); }
   });
-  addEventListener("hashchange", () => { S.view = location.hash === "#/data" && S.me.role !== "shift" ? "data" : "home"; S.drawer = null; render(); scrollTo(0, 0); });
+  addEventListener("hashchange", () => { S.view = location.hash === "#/data" ? "data" : "home"; S.drawer = null; render(); scrollTo(0, 0); });
 }
 
 /** Pengguna sedang mengetik atau membuka detail: jangan gambar ulang halaman. */

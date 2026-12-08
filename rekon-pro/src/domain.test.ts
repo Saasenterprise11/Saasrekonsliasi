@@ -16,7 +16,7 @@ describe("peran shift: hanya shift hari ini", () => {
   it("todayISO memakai tanggal lokal", () => expect(todayISO(new Date(2026, 11, 7, 23, 59))).toBe("2026-12-07"));
 });
 
-import { currentShift, qadLocked, qadRecap, shiftDay, shiftWindow } from "./domain";
+import { canImport, currentShift, qadLocked, qadRecap, shiftDay, shiftWindow } from "./domain";
 describe("shift berjalan", () => {
   const at = (h: number, m = 0, day = 7) => new Date(2026, 11, day, h, m);
   it("pagi 07.00-14.59 = shift 1", () => { expect(currentShift(at(7)).sh).toBe("1"); expect(currentShift(at(14, 59)).sh).toBe("1"); });
@@ -51,4 +51,8 @@ describe("kunci QAD shift lampau", () => {
   it("shift lampau yang LUPA diisi boleh diisi", () => expect(qadLocked("2026-12-06|3", false, shiftA, now)).toBe(false));
   it("shift lampau yang sudah terisi terkunci", () => expect(qadLocked("2026-12-06|3", true, shiftA, now)).toBe(true));
   it("supervisor tidak terkunci", () => expect(qadLocked("2026-12-06|3", true, spv, now)).toBe(false));
+});
+
+describe("hak impor", () => {
+  it.each(["shift", "spv", "admin"])("peran %s boleh impor", (role) => expect(canImport({ role, group: "A", name: "" } as never)).toBe(true));
 });

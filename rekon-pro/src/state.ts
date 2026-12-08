@@ -103,7 +103,7 @@ export function initState(engine: Engine) {
   const saved = jget<{ v?: Voucher[]; f?: Photo[]; at?: string; demo?: boolean }>(K.data, {});
   const me = jget<Me | null>(K.me, null);
   S = {
-    engine, view: location.hash === "#/data" && me?.role !== "shift" ? "data" : "home", tab: "list", qadView: "now", qadMiss: true,
+    engine, view: location.hash === "#/data" ? "data" : "home", tab: "list", qadView: "now", qadMiss: true,
     me: me && me.role ? me : { role: "admin", group: "A", name: "Admin Gudang" },
     v: saved.v ?? [], f: saved.f ?? [], at: saved.at ?? "", demo: !!saved.demo,
     md: jget<DupMode>(K.md, "newest"),
@@ -208,7 +208,7 @@ export function setMe(patch: Partial<Me>) {
   S.filters = { ...defaultFilters() };
   // Awal kerja tiap peran: Shift & Supervisor langsung ke antrian tindak lanjut; Admin ke gambaran penuh.
   if (S.me.role !== "admin") S.filters.st = "fu";
-  if (S.me.role === "shift") { if (S.tab === "sum") S.tab = "list"; if (S.view === "data") { S.view = "home"; if (location.hash === "#/data") location.hash = "#/"; } }
+  if (S.me.role === "shift" && S.tab === "sum") S.tab = "list";
   S.pg = 1; S.drawer = null;
   notify();
 }

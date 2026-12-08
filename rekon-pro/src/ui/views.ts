@@ -56,8 +56,8 @@ const MENU: { id: "list" | "sum" | "qad" | "data"; label: string; ic: IconName }
 
 const roleSelect = (id: string) => `<label class="sr-only" for="${id}">Peran</label><select id="${id}" class="inp w-full" data-chg="role">${(Object.keys(ROLE_LABEL) as Role[]).map((r) => `<option value="${r}"${r === S.me.role ? " selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`;
 const groupSelect = (id: string) => S.me.role === "shift" ? `<label class="sr-only" for="${id}">Grup</label><select id="${id}" class="inp w-full" data-chg="mygroup">${GROUPS.map((g) => `<option value="${g}"${g === S.me.group ? " selected" : ""}>Grup ${g}</option>`).join("")}</select>` : "";
-/** Menu per peran: Team Shift hanya "Tugas saya" dan Rekap QAD (lihat); Supervisor & Admin lengkap. */
-const menuFor = (me: { role: Role }) => (me.role === "shift" ? MENU.filter((n) => n.id === "list" || n.id === "qad").map((n) => (n.id === "list" ? { ...n, label: "Tugas saya" } : n)) : MENU);
+/** Menu per peran: Team Shift = Tugas saya, Rekap QAD, Data (impor); Ringkasan hanya SPV/Admin. */
+const menuFor = (me: { role: Role }) => (me.role === "shift" ? MENU.filter((n) => n.id !== "sum").map((n) => (n.id === "list" ? { ...n, label: "Tugas saya" } : n)) : MENU);
 const activeMenu = () => { const t = S.view === "data" ? "data" : S.tab; return menuFor(S.me).some((n) => n.id === t) ? t : "list"; };
 const engineLabel = () => (S.engine.kind === "rust-wasm" ? `Rust · WASM v${esc(S.engine.version)}` : "TypeScript");
 
