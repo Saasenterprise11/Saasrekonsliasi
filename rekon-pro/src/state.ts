@@ -4,7 +4,8 @@ import type { DateOrderOpt, DupMode, Engine, Issue, Photo, Row, Voucher } from "
 import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
 import { demoData } from "./demo";
 import { qualityIssues } from "./quality";
-import { type SyncFailure, SYNC_MESSAGES, csvToRows, firstBlankNameRow, sheetTotal, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
+import { type SyncFailure, SYNC_MESSAGES, csvToRows, sheetTotal, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
+import type { Row0 } from "./ingest";
 import { ingestPaste, ingestPhotoRows, ingestVouchers, readSheet } from "./ingest";
 
 export interface SyncState {
@@ -295,6 +296,45 @@ export interface SyncOpts {
   busyUi?: () => boolean;
 }
 
+/** Potongan ekor yang sudah ditarik (kecuali potongan terakhir): data Sheet hanya bertambah di bawah. */
+const tailCache = new Map<string, string>();
+/**
+ * gviz mengosongkan nama bertipe minoritas di satu kolom. Baris yang namanya kosong dikelompokkan jadi potongan kecil
+ * (maks 250 baris), tiap potongan ditarik ulang sendiri sehingga tipenya seragam, lalu digabung ke data utama.
+ */
+async function recoverBlanks(ref: NonNullable<ReturnType<typeof parseSheetUrl>>, rowsIn: Row0[]): Promise<{ rows: Row0[]; recovered: number }> {
+  if (!rowsIn.length) return { rows: rowsIn, recovered: 0 };
+  const [nk, ck] = nameCountKeys(rowsIn[0]);
+  const blanks: number[] = [];
+  rowsIn.forEach((r, i) => { if (String(r[nk] ?? "").trim() === "" && String(r[ck] ?? "").trim() !== "") blanks.push(i + 2); });
+  if (!blanks.length) return { rows: rowsIn, recovered: 0 };
+  const chunks: [number, number][] = [];
+  for (const r of blanks) {
+    const c = chunks[chunks.length - 1];
+    if (c && r - c[1] <= 40 && r - c[0] < 250) c[1] = r; else chunks.push([r, r]);
+  }
+  const key = (c: [number, number]) => `${ref.id}|${c[0]}-${c[1]}`;
+  const todo = chunks.slice(0, 60);
+  const texts: string[] = new Array(todo.length).fill("");
+  let next = 0;
+  const worker = async () => {
+    while (next < todo.length) {
+      const i = next++, c = todo[i], k = key(c);
+      const hit = tailCache.get(k);
+      if (hit !== undefined) { texts[i] = hit; continue; }
+      const url = tailCsvUrl(ref, Math.max(2, c[0] - 5), c[1] + 5);
+      try {
+        const res = url ? await fetch(url, { cache: "no-store" }) : null;
+        if (res && res.ok) { texts[i] = await res.text(); if (i < todo.length - 1) tailCache.set(k, texts[i]); }
+      } catch { /* potongan gagal: dilewati, peringatan kelengkapan tetap tampil */ }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  let rows = rowsIn, recovered = 0;
+  for (const t of texts) { if (!t) continue; const m = mergeTail(rows, t); rows = m.rows; recovered += m.recovered; }
+  return { rows, recovered };
+}
+
 /** Tarik rekap foto dari Google Sheet, hitung ulang hanya bila isinya berubah. */
 export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "error" | "skipped"> {
   const ref = parseSheetUrl(S.sync.url);
@@ -310,18 +350,10 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     if (!rowsIn.length) throw new SyncError("EMPTY");
     // gviz mengosongkan nama yang tipenya minoritas di kolom. Tarik ulang ekor Sheet (tipe dinilai dari potongan itu) lalu gabungkan.
     let rowsAll = rowsIn, recovered = 0, viaUsed = via;
-    const blankAt = via === "gviz" ? firstBlankNameRow(rowsIn) : -1;
-    if (blankAt > 0) {
-      try {
-        const start = Math.max(2, blankAt - 20), end = rowsIn.length + 300;
-        const tu = tailCsvUrl(ref, start, end);
-        const res = tu ? await fetch(tu, { cache: "no-store" }) : null;
-        if (res && res.ok) {
-          const m = mergeTail(rowsIn, await res.text());
-          rowsAll = m.rows; recovered = m.recovered;
-          if (recovered > 0) viaUsed = "gviz+tail";
-        }
-      } catch { /* tanpa ekor: tetap pakai data utama, peringatan tampil */ }
+    if (via === "gviz") {
+      const r = await recoverBlanks(ref, rowsIn);
+      rowsAll = r.rows; recovered = r.recovered;
+      if (recovered > 0) viaUsed = "gviz+tail";
     }
     const ing = ingestPhotoRows(rowsAll, S.engine);
     S.fi = ing.issues;

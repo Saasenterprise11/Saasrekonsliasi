@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 5.3.3
+- Sinkron Sheet: nama foto yang dikosongkan gviz (kolom campuran angka/teks) dipulihkan per potongan kecil (maks 250 baris, 4 permintaan paralel, potongan lama di-cache) sehingga tipe tiap potongan seragam. Sebelumnya satu potongan besar tetap kehilangan nama.
+
 ## 5.3.2
 - Sinkron Sheet: bandingkan baris terbaca dengan "Total Foto" di ringkasan sheet; bila kurang dari 98% tampil peringatan di status, log, dan label "Data tidak lengkap".
 
