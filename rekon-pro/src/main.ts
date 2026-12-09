@@ -5,7 +5,7 @@ import {
   importPhotoFile, importVoucherFile, loadDemoData, resetData, saveNote, toast,
   SYNC_EVERY_MS, setDateOrder, setUploadMode, clearPending, compareNow, renderPending, setSync, syncNow,
 } from "./state";
-import { parseSheetUrl } from "./sheetSync";
+import { isAppsScriptUrl, parseSheetUrl } from "./sheetSync";
 import { currentShift, qadLocked, exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
 import { dataView, drawerView, homeView, shell, skeletonView, tableView, toastView, menuPanelView, UIS } from "./ui/views";
 
@@ -105,8 +105,10 @@ const ACT: Record<string, Handler> = {
   grp: (el) => { setFilters({ gr: S.filters.gr === el.dataset.k ? "all" : String(el.dataset.k), st: "fu" }); S.tab = "list"; S.pg = 1; notify(); },
   "sync-save": () => {
     const v = $<HTMLInputElement>("#sheet-url")?.value ?? "";
-    if (!parseSheetUrl(v)) { toast("Link Google Sheet tidak dikenali. Salin link dari bilah alamat Sheet.", "warn"); return; }
-    setSync({ url: v.trim() }); void compareNow();
+    const pin = $<HTMLInputElement>("#sheet-pin")?.value ?? "";
+    if (!parseSheetUrl(v) && !isAppsScriptUrl(v)) { toast("Link tidak dikenali. Salin link Google Sheet atau link Apps Script (…/exec).", "warn"); return; }
+    if (isAppsScriptUrl(v) && !pin.trim()) { toast("Isi PIN aplikasi untuk sumber Apps Script.", "warn"); return; }
+    setSync({ url: v.trim(), pin: pin.trim() }); void compareNow();
   },
   "sync-clear": () => { setSync({ url: "" }); notify(); },
   paste: () => importPaste($<HTMLTextAreaElement>("#paste")?.value ?? ""),

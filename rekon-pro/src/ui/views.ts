@@ -125,8 +125,9 @@ const syncStatus = () => {
 };
 
 const sheetBlock = () => `<section><h3 class="text-sm font-semibold">Dari Google Sheet (otomatis)</h3>
-  <p class="mt-0.5 text-xs text-muted">Tempel link Sheet (tab REKAP). Rekap ditarik otomatis tiap ${SYNC_EVERY_MS / 1000} detik, dan langsung dibandingkan setelah laporan voucher diimpor.</p>
+  <p class="mt-0.5 text-xs text-muted">Tempel link Sheet (tab REKAP) atau link Apps Script <b>/exec</b> beserta PIN: server membaca rekap langsung, tanpa nama foto yang hilang. Rekap ditarik otomatis tiap ${SYNC_EVERY_MS / 1000} detik, dan langsung dibandingkan setelah laporan voucher diimpor.</p>
   <div class="mt-3 flex flex-col gap-2 sm:flex-row"><input id="sheet-url" class="inp min-w-0 flex-1" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(S.sync.url)}" aria-label="Link Google Sheet">
+    <input id="sheet-pin" class="inp w-full sm:w-32" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN (Apps Script)" value="${esc(S.sync.pin)}" aria-label="PIN untuk link Apps Script">
     <button class="btn btn-primary" data-act="sync-save">Simpan &amp; tarik</button>${S.sync.url ? `<button class="btn" data-act="sync-clear">Putuskan</button>` : ""}</div>
   ${S.sync.url ? `<label class="mt-3 flex items-center gap-2 text-[13px]"><input type="checkbox" class="size-4 accent-[var(--brand)]" data-chg="sync-auto"${S.sync.on ? " checked" : ""}>Refresh otomatis tiap ${SYNC_EVERY_MS / 1000} detik</label>` : ""}
   ${syncStatus() ? `<p class="mt-2 flex items-center gap-2 text-xs text-muted" role="status">${syncStatus()}</p>` : ""}

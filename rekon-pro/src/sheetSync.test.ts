@@ -100,3 +100,17 @@ describe("sheetTotal", () => {
     expect(_st(_c2r("Nama Foto,Total Count\n4033968,160"))).toBe(0);
   });
 });
+
+import { isAppsScriptUrl as _ia, matrixToRows as _m2r } from "./sheetSync";
+describe("sumber Apps Script (seperti Clearing)", () => {
+  it("mengenali link /exec", () => {
+    expect(_ia("https://script.google.com/macros/s/AKfycbwgZmFr-t5/exec")).toBe(true);
+    expect(_ia("https://docs.google.com/spreadsheets/d/abc/edit")).toBe(false);
+  });
+  it("hasil clearingData (headers + rows) → baris foto lengkap termasuk nama bercap waktu dan blok ringkasan", () => {
+    const rows = _m2r([["Nama Foto", "Total Count", "Tanggal Foto", "Folder", "", "RINGKASAN", ""], ["4051738_2026-12-08-141009", "240", "08/12/2026 14:10", "", "", "Total Foto", "19.306"], ["4051753", "0", "08/12/2026 16:01", "", "", "", ""]]);
+    expect(rows[0]["Nama Foto"]).toBe("4051738_2026-12-08-141009");
+    expect(_st(rows)).toBe(19306);
+    expect(rows[1]["Nama Foto"]).toBe("4051753");
+  });
+});

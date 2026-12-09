@@ -6,7 +6,7 @@ import { demoData } from "./demo";
 import { qualityIssues } from "./quality";
 import { diagnose } from "./diagnose";
 import { type MergeStats, mergeVouchers } from "./merge";
-import { type SyncFailure, SYNC_MESSAGES, csvToRows, sheetTotal, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
+import { type SyncFailure, SYNC_MESSAGES, csvToRows, isAppsScriptUrl, matrixToRows, sheetTotal, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
 import type { Row0 } from "./ingest";
 import { ingestPaste, ingestPhotoRows, ingestVouchers, readSheet } from "./ingest";
 
@@ -20,8 +20,9 @@ export interface SyncState {
   fresh: number;        // foto baru yang masuk pada tarikan terakhir
   lastPhoto: string;    // waktu foto terakhir di rekap (apa adanya dari Sheet)
   verified: string;     // ISO waktu terakhir isi rekap terverifikasi (terbaca valid)
-  via: "" | "export" | "gviz" | "gviz+tail" | "pub"; // jalur yang berhasil dipakai menarik CSV
+  via: "" | "export" | "gviz" | "gviz+tail" | "pub" | "api"; // jalur yang berhasil dipakai menarik CSV
   expected: number;     // total foto menurut ringkasan di sheet (0 bila tak ada)
+  pin: string;          // PIN aplikasi untuk sumber Apps Script (disimpan di perangkat ini)
   blank: number;        // baris tanpa Nama Foto yang dilewati (tanda data tidak lengkap)
   recent: Capture[];    // 6 rekap terbaru di Sheet menurut waktu foto (terbaru di atas)
 }
@@ -136,7 +137,7 @@ export function initState(engine: Engine) {
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
-    sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", via: "", expected: 0, blank: 0, recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
+    sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", via: "", expected: 0, pin: "", blank: 0, recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
     log: jget<ActEntry[]>(K.log, []).slice(-LOG_MAX),
   };
   logAct("SYSTEM", "mulai");
@@ -294,15 +295,29 @@ export function migrateSheetUrl(saved: string | undefined): string {
   return r && d && r.kind === "d" && r.id === d.id && !r.gid ? DEFAULT_SHEET_URL : saved;
 }
 export const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1HUO0bYa-ClVROP8aAsl58tnRvL9mHCGENUQD4sV3yD4/edit#gid=830982428";
-const saveSync = () => jset(K.sync, { url: S.sync.url, on: S.sync.on });
+const saveSync = () => jset(K.sync, { url: S.sync.url, on: S.sync.on, pin: S.sync.pin });
 
-export function setSync(patch: Partial<Pick<SyncState, "url" | "on">>) {
+export function setSync(patch: Partial<Pick<SyncState, "url" | "on" | "pin">>) {
   S.sync = { ...S.sync, ...patch, ...(patch.url !== undefined ? { status: "idle", err: "", last: "", rows: 0, fresh: 0, lastPhoto: "", verified: "", via: "", expected: 0, blank: 0, recent: [] } : {}) };
   if (patch.url !== undefined) logAct("SOURCE", patch.url ? "sheet terhubung" : "sheet diputus");
   saveSync();
 }
 
 class SyncError extends Error { constructor(public code: SyncFailure) { super(code); } }
+
+/**
+ * Sumber Apps Script (seperti menu Clearing di App Reporting): server membaca tab CLEARING/REKAP dengan getDisplayValues,
+ * sehingga tidak ada nama foto yang hilang oleh inferensi tipe kolom gviz. POST teks JSON agar tanpa preflight CORS.
+ */
+async function fetchClearing(): Promise<Row0[]> {
+  const res = await fetch(S.sync.url.trim(), { method: "POST", body: JSON.stringify({ fn: "clearingData", args: [S.sync.pin.trim(), false] }), cache: "no-store" });
+  let j: { ok?: boolean; error?: string; data?: { headers?: string[]; rows?: string[][] } };
+  try { j = await res.json(); } catch { throw new SyncError("API"); }
+  if (!j.ok) throw new SyncError(/PIN/i.test(String(j.error)) ? "PIN" : "API");
+  const h = j.data?.headers ?? [], r = j.data?.rows ?? [];
+  if (!h.length) throw new SyncError("EMPTY");
+  return matrixToRows([h, ...r]);
+}
 
 /** Coba endpoint gviz dulu, lalu endpoint ekspor sebagai cadangan. */
 async function fetchSheetCsv(ref: NonNullable<ReturnType<typeof parseSheetUrl>>): Promise<{ text: string; via: SyncState["via"] }> {
@@ -323,6 +338,7 @@ async function fetchSheetCsv(ref: NonNullable<ReturnType<typeof parseSheetUrl>>)
   throw last;
 }
 
+const hasSource = () => isAppsScriptUrl(S.sync.url) || !!parseSheetUrl(S.sync.url);
 let syncing = false;
 /** Nama foto pada tarikan sukses terakhir: dasar hitung "baru" saat data belum dimuat/mode contoh. */
 let lastNames: Set<string> | null = null;
@@ -410,20 +426,22 @@ async function scanForVouchers(ref: NonNullable<ReturnType<typeof parseSheetUrl>
 
 /** Tarik rekap foto dari Google Sheet, hitung ulang hanya bila isinya berubah. */
 export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "error" | "skipped"> {
-  const ref = parseSheetUrl(S.sync.url);
-  if (!ref || syncing) return "skipped";
+  const api = isAppsScriptUrl(S.sync.url);
+  const ref = api ? null : parseSheetUrl(S.sync.url);
+  if ((!ref && !api) || syncing) return "skipped";
   syncing = true;
   if (!o.auto) { S.sync.status = "loading"; notify(); }
   const before = new Set(S.f.map((p) => p.n));
   const hadBefore = !S.demo && before.size > 0;
   const base = hadBefore ? before : lastNames; // pembanding "baru"
   try {
-    const { text, via } = await fetchSheetCsv(ref);
-    const rowsIn = csvToRows(text);
+    let rowsIn: Row0[], via: SyncState["via"];
+    if (api) { rowsIn = await fetchClearing(); via = "api"; }
+    else { const f = await fetchSheetCsv(ref!); rowsIn = csvToRows(f.text); via = f.via; }
     if (!rowsIn.length) throw new SyncError("EMPTY");
     // gviz mengosongkan nama yang tipenya minoritas di kolom. Tarik ulang ekor Sheet (tipe dinilai dari potongan itu) lalu gabungkan.
     let rowsAll = rowsIn, recovered = 0, viaUsed = via;
-    if (via === "gviz") {
+    if (via === "gviz" && ref) {
       const r = await recoverBlanks(ref, rowsIn);
       rowsAll = r.rows; recovered = r.recovered;
       const sc = await scanForVouchers(ref, rowsAll, S.v.map((v) => v.k), sheetTotal(rowsIn));
@@ -475,7 +493,7 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     // Sheet privat: Google mengalihkan ke halaman login lalu browser memblokirnya (TypeError). Itu hampir selalu soal izin, bukan koneksi.
     const code: SyncFailure = e instanceof SyncError ? e.code : typeof navigator !== "undefined" && navigator.onLine === false ? "OFFLINE" : "SHARE";
     S.sync.status = "err"; S.sync.err = SYNC_MESSAGES[code];
-    logAct("ERROR", { SHARE: "sheet belum dibagikan", NOTFOUND: "sheet tidak ditemukan", OFFLINE: "tidak ada koneksi", EMPTY: "sheet kosong" }[code]);
+    logAct("ERROR", { PIN: "PIN ditolak", API: "Apps Script tidak menjawab", SHARE: "sheet belum dibagikan", NOTFOUND: "sheet tidak ditemukan", OFFLINE: "tidak ada koneksi", EMPTY: "sheet kosong" }[code]);
     return "error";
   } finally {
     syncing = false;
@@ -488,7 +506,7 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
 
 /** Tombol Compare: tarik terbaru lalu ringkas hasilnya. */
 export async function compareNow() {
-  if (!parseSheetUrl(S.sync.url)) { toast("Hubungkan Google Sheet rekap foto di menu Data", "warn"); return; }
+  if (!hasSource()) { toast("Hubungkan Google Sheet rekap foto di menu Data", "warn"); return; }
   const r = await syncNow();
   if (r === "error") { toast(S.sync.err || "Gagal menarik rekap foto", "warn"); return; }
   if (!S.v.length) { toast("Rekap foto diperbarui. Impor laporan voucher untuk membandingkan.", "warn"); return; }
@@ -497,4 +515,4 @@ export async function compareNow() {
 }
 
 /** Dipakai setelah impor voucher: langsung bandingkan dengan rekap terbaru. */
-export const compareAfterImport = () => (parseSheetUrl(S.sync.url) ? compareNow() : Promise.resolve());
+export const compareAfterImport = () => (hasSource() ? compareNow() : Promise.resolve());

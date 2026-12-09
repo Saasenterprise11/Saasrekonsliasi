@@ -34,11 +34,13 @@ export function sheetExportUrl(ref: SheetRef, bust = Date.now()): string | null 
   return `https://docs.google.com/spreadsheets/d/${ref.id}/export?format=csv&gid=${ref.gid ?? "0"}&_=${bust}`;
 }
 
-export type SyncFailure = "SHARE" | "NOTFOUND" | "OFFLINE" | "EMPTY";
+export type SyncFailure = "SHARE" | "NOTFOUND" | "OFFLINE" | "EMPTY" | "PIN" | "API";
 export const SYNC_MESSAGES: Record<SyncFailure, string> = {
   SHARE: "Sheet belum bisa dibaca. Buka Sheet → Bagikan → Akses umum → \"Siapa saja yang memiliki link\" → Pelihat, lalu coba lagi.",
   NOTFOUND: "Sheet tidak ditemukan. Periksa kembali link yang ditempel.",
   OFFLINE: "Tidak ada koneksi internet. Data sebelumnya tetap dipakai.",
+  PIN: "PIN ditolak atau belum diisi. Isi PIN aplikasi (tab PIN di spreadsheet database).",
+  API: "Apps Script tidak menjawab. Periksa link /exec (Deploy → Akses: Siapa saja) lalu coba lagi.",
   EMPTY: "Sheet terbaca tetapi tidak ada data. Pastikan tab REKAP berisi baris data dengan judul kolom di baris pertama.",
 };
 
@@ -66,8 +68,12 @@ export function parseCsv(text: string): string[][] {
 }
 
 /** Baris pertama = judul kolom → objek per baris (sama seperti hasil pembaca Excel). */
-export function csvToRows(text: string): Row0[] {
-  const m = parseCsv(text);
+/** Link web app Apps Script (…/macros/s/…/exec), sumber seperti menu Clearing di App Reporting. */
+export const isAppsScriptUrl = (s: string) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/i.test(String(s).trim());
+
+export function csvToRows(text: string): Row0[] { return matrixToRows(parseCsv(text)); }
+/** Matriks (baris pertama = judul kolom) → baris berkunci judul; kolom tanpa judul diberi nama kolomN. */
+export function matrixToRows(m: string[][]): Row0[] {
   if (m.length < 2) return [];
   const head = m[0].map((h) => h.trim());
   return m.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h || `kolom${i + 1}`, r[i] ?? ""])));

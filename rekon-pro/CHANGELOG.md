@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 5.16.0 — Sumber Apps Script (seperti Clearing)
+- Menu Data menerima link web app Apps Script `/exec` + PIN (App_Reporting2026). Rekap dibaca server lewat `clearingData` (getDisplayValues), jadi tidak ada nama foto hilang akibat inferensi tipe gviz. Jalur Google Sheet biasa tetap ada. PIN disimpan di perangkat ini.
+
 ## 5.15.2
 - Compare hanya untuk voucher yang diunggah: bila foto untuk nomor voucher itu belum lengkap di tarikan utama, Sheet dipindai dari bawah per 200 baris sampai nomor foto di bawah voucher terkecil, lalu digabung (tidak lagi bergantung pada seluruh ±19 ribu baris).
 
