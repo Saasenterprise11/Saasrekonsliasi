@@ -3,13 +3,15 @@
  * yang jelas, dan TIDAK mengganti data lama bila file ditolak.
  */
 import type { Engine, Issue, Photo, RawPhoto, RawVoucher, Voucher } from "./engine/types";
+import { vkey } from "./engine/ts-engine";
+import { isClosed } from "./merge";
 
 export type Row0 = Record<string, unknown>;
 
 const findKey = (r: Row0, re: RegExp) => Object.keys(r).find((k) => re.test(k.trim()));
 const str = (x: unknown) => (x == null ? "" : String(x));
 
-export interface VoucherResult { ok: boolean; vouchers: Voucher[]; issues: Issue[] }
+export interface VoucherResult { ok: boolean; vouchers: Voucher[]; issues: Issue[]; /** baris dengan nomor sama yang digabung di dalam file */ collapsed?: number }
 export interface PhotoResult { ok: boolean; photos: Photo[]; issues: Issue[] }
 
 const err = (t: string, d: string, fx: string): Issue => ({ lv: "err", t, d, fx });
@@ -22,7 +24,7 @@ export function ingestVouchers(js: Row0[], engine: Engine): VoucherResult {
   const K = {
     no: findKey(r0, /^no\s*voucher/i), tg: findKey(r0, /^tgl\s*voucher/i), sh: findKey(r0, /^shift/i),
     gr: findKey(r0, /^group/i), it: findKey(r0, /^nama\s*item/i), q: findKey(r0, /^qty/i),
-    mc: findKey(r0, /^mesin/i), lo: findKey(r0, /^no\s*lori/i), // Ekspor WMS punya "PIC Buat" (akun pembuat), "PIC QA" dan "Petugas Timbang": yang dimaksud "PIC timbang" adalah petugas timbang.
+    st: findKey(r0, /^status\s*voucher/i), mc: findKey(r0, /^mesin/i), lo: findKey(r0, /^no\s*lori/i), // Ekspor WMS punya "PIC Buat" (akun pembuat), "PIC QA" dan "Petugas Timbang": yang dimaksud "PIC timbang" adalah petugas timbang.
     pic: findKey(r0, /^petugas\s*timbang/i) ?? findKey(r0, /^pic\s*timbang/i) ?? findKey(r0, /^pic/i),
   };
   const miss = [!K.no && "No Voucher", !K.q && "Qty"].filter(Boolean) as string[];
@@ -45,16 +47,39 @@ export function ingestVouchers(js: Row0[], engine: Engine): VoucherResult {
     pic: K.pic ? str(r[K.pic]).trim() : "",
     qty: r[K.q!],
   }));
-  const { vouchers, skipped } = engine.prepareVouchers(raw);
+  // Nomor yang sama dalam satu file digabung jadi satu: yang Close didahulukan, selebihnya baris paling akhir.
+  const stRow = js.map((r) => (K.st ? str(r[K.st]).trim() : ""));
+  const pickIdx = new Map<string, number>();
+  const conflictKeys: string[] = [];
+  let withKey = 0;
+  raw.forEach((r, i) => {
+    const k = vkey(r.no);
+    if (!k) return;
+    withKey++;
+    const j = pickIdx.get(k);
+    if (j === undefined) { pickIdx.set(k, i); return; }
+    const a = isClosed(stRow[j]), b = isClosed(stRow[i]);
+    if (a && b && String(raw[j].qty).trim() !== String(r.qty).trim()) conflictKeys.push(k);
+    if (b || !a) pickIdx.set(k, i); // yang baru menang, kecuali yang lama Close sedangkan yang baru belum
+  });
+  const collapsed = withKey - pickIdx.size;
+  const keep = new Set(pickIdx.values());
+  const kept = raw.filter((r, i) => !vkey(r.no) || keep.has(i));
+  const { vouchers, skipped } = engine.prepareVouchers(kept);
+  const stByKey = new Map<string, string>();
+  pickIdx.forEach((i, k) => { if (stRow[i]) stByKey.set(k, stRow[i]); });
+  for (const v of vouchers) { const st = stByKey.get(v.k); if (st) v.vs = st; }
   if (!vouchers.length) {
     return fail(err("Tidak ada nomor voucher yang valid", "Kolom No Voucher harus diawali 7 angka, contoh 4033996. Data sebelumnya tetap dipakai.", "Cek apakah kolom No Voucher benar atau berisi teks lain."));
   }
 
   const issues: Issue[] = [];
+  if (collapsed) issues.push({ lv: "info", t: `${collapsed} baris dengan nomor voucher sama digabung`, d: "Nomor yang muncul lebih dari sekali dalam file dihitung satu kali (yang berstatus Close didahulukan, selebihnya baris paling bawah).", fx: "" });
+  if (conflictKeys.length) issues.push({ lv: "warn", t: `${conflictKeys.length} voucher Close muncul dua kali dengan qty berbeda`, d: `Contoh: ${conflictKeys.slice(0, 3).join(", ")}. Dipakai baris paling bawah.`, fx: "Periksa laporan WMS untuk nomor tersebut." });
   if (skipped) issues.push({ lv: "warn", t: `${skipped} baris dilewati karena nomor voucher tidak valid`, d: "Baris tanpa 7 angka di depan nomor tidak ikut dihitung.", fx: "Cek baris kosong, baris total, atau nomor yang salah ketik di laporan." });
   const lack = ([[K.tg, "Tgl Voucher"], [K.sh, "Shift"], [K.gr, "Group"], [K.it, "Nama Item"], [K.lo, "No Lori"]] as const).filter((x) => !x[0]).map((x) => x[1]);
   if (lack.length) issues.push({ lv: "warn", t: "Kolom opsional tidak ada: " + lack.join(", "), d: "Filter terkait tidak berfungsi; Team Shift tidak melihat voucher bila Group kosong, dan lori yang tidak ada fotonya tidak bisa ditampilkan bila No Lori kosong.", fx: "Gunakan ekspor WMS yang lengkap." });
-  return { ok: true, vouchers, issues };
+  return { ok: true, vouchers, issues, collapsed };
 }
 
 function photoIssues(photos: Photo[], noCount: number): PhotoResult {

@@ -4,6 +4,8 @@ import type { DateOrderOpt, DupMode, Engine, Issue, Photo, Row, Voucher } from "
 import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
 import { demoData } from "./demo";
 import { qualityIssues } from "./quality";
+import { diagnose } from "./diagnose";
+import { type MergeStats, mergeVouchers } from "./merge";
 import { type SyncFailure, SYNC_MESSAGES, csvToRows, sheetTotal, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
 import type { Row0 } from "./ingest";
 import { ingestPaste, ingestPhotoRows, ingestVouchers, readSheet } from "./ingest";
@@ -30,6 +32,17 @@ export interface Capture { no: string; qty: number | null; t: string }
 /** Satu baris Log Aktivitas sistem (dilihat Team Shift untuk memastikan rekap masuk). */
 export interface ActEntry { t: string; k: "SYSTEM" | "SOURCE" | "DATA" | "WARN" | "VERIFY" | "SYNC" | "ERROR"; m: string; n?: number }
 
+export interface UploadSummary extends Partial<MergeStats> {
+  mode: "merge" | "replace";
+  file: string;
+  /** voucher yang dibaca dari file (setelah baris ganda di dalam file digabung) */
+  total: number;
+  /** baris bernomor sama di dalam file yang digabung */
+  collapsed: number;
+  /** jumlah voucher setelah penggabungan */
+  after: number;
+}
+
 export interface Toast { msg: string; kind: "ok" | "warn" }
 
 export interface AppState {
@@ -46,6 +59,10 @@ export interface AppState {
   md: DupMode;
   /** Format tanggal bergaris miring pada waktu foto di Sheet. auto = disimpulkan dari data. */
   dof: DateOrderOpt;
+  /** Upload voucher: gabung (data sama tidak dobel, yang Close tidak berubah) atau ganti semua. */
+  um: "merge" | "replace";
+  /** Ringkasan upload voucher terakhir (hanya sesi ini). */
+  vsum: UploadSummary | null;
   rows: Row[];
   bad: string[];
   outOfRange: number;
@@ -67,7 +84,7 @@ export interface AppState {
 }
 
 // Kunci sama dengan aplikasi lama supaya data di browser yang sama tetap terbaca.
-const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md2", dof: "rkp.dof", sync: "rkp.sync", log: "rkp.log2" } as const;
+const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md2", dof: "rkp.dof", um: "rkp.um", sync: "rkp.sync", log: "rkp.log2" } as const;
 
 let storeErr = false;
 function jget<T>(k: string, d: T): T {
@@ -113,6 +130,8 @@ export function initState(engine: Engine) {
     v: saved.v ?? [], f: saved.f ?? [], at: saved.at ?? "", demo: !!saved.demo,
     md: jget<DupMode>(K.md, "newest"),
     dof: jget<DateOrderOpt>(K.dof, "auto"),
+    um: jget<"merge" | "replace">(K.um, "merge"),
+    vsum: null,
     rows: [], bad: [], outOfRange: 0, checks: [], vi: [], fi: [],
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
@@ -133,7 +152,10 @@ export function initState(engine: Engine) {
 export function recalc() {
   if (S.v.length && S.f.length) {
     const out = S.engine.reconcile({ vouchers: S.v, photos: S.f, mode: S.md, date_order: S.dof });
-    S.rows = out.rows; S.bad = out.bad; S.outOfRange = out.out_of_range; S.checks = [...out.issues, ...qualityIssues(out.rows)];
+    S.rows = out.rows; S.bad = out.bad; S.outOfRange = out.out_of_range;
+    const diag = diagnose({ vouchers: S.v, photos: S.f, rows: out.rows });
+    // Penyebab yang membuat hasil tidak berarti (err/warn) tampil paling atas; info diagnosis di bawah pemeriksaan lain.
+    S.checks = [...diag.filter((i) => i.lv === "err" || i.lv === "warn"), ...out.issues, ...qualityIssues(out.rows), ...diag.filter((i) => i.lv === "info")];
   } else {
     S.rows = []; S.bad = []; S.outOfRange = 0; S.checks = [];
   }
@@ -163,7 +185,24 @@ export async function importVoucherFile(file: File) {
     const { rows } = await readSheet(file);
     const res = ingestVouchers(rows, S.engine);
     S.vi = res.issues;
-    if (res.ok) { dropDemo(); S.v = res.vouchers; commit(); toast(`${res.vouchers.length.toLocaleString("id-ID")} voucher dimuat`); afterVoucher = true; }
+    if (res.ok) {
+      dropDemo();
+      const before = S.v.length;
+      const base = { file: file.name, total: res.vouchers.length, collapsed: res.collapsed ?? 0 };
+      if (S.um === "replace" || !before) {
+        S.v = res.vouchers;
+        S.vsum = { ...base, mode: "replace", added: res.vouchers.length, after: S.v.length };
+        toast(`${res.vouchers.length.toLocaleString("id-ID")} voucher dimuat`);
+      } else {
+        const m = mergeVouchers(S.v, res.vouchers);
+        S.v = m.merged;
+        S.vsum = { ...base, ...m.stats, mode: "merge", after: S.v.length };
+        if (m.stats.conflicts.length) S.vi = [...S.vi, { lv: "warn", t: `${m.stats.conflicts.length} voucher Close sudah ada dengan qty berbeda`, d: `Data yang sudah Close dipertahankan. Contoh: ${m.stats.conflicts.slice(0, 3).map((c) => `${c.k} (${c.lama} → ${c.baru})`).join(", ")}.`, fx: "Bila qty baru yang benar, pakai \"Ganti semua\" saat upload atau Reset data." }];
+        const n = m.stats;
+        toast(`${n.added} baru · ${n.skippedClosed} sudah Close dilewati · ${n.updated} diperbarui`);
+      }
+      commit(); afterVoucher = true;
+    }
   } catch (e) {
     S.vi = [{ lv: "err", t: "File tidak bisa dibaca", d: String(e instanceof Error ? e.message : e) + ". Data sebelumnya tetap dipakai.", fx: "Pastikan file berformat .xlsx, .xls, atau .csv dan tidak rusak." }];
   } finally { S.busy = false; notify(); }
@@ -202,6 +241,8 @@ export function resetData() {
   jset(K.data, { v: [], f: [] });
   toast("Data direset");
 }
+
+export function setUploadMode(um: "merge" | "replace") { S.um = um; jset(K.um, um); notify(); }
 
 export function setDateOrder(dof: DateOrderOpt) {
   S.dof = dof; jset(K.dof, dof); recalc(); S.pg = 1; notify();
