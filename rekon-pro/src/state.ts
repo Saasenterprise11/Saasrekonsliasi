@@ -152,7 +152,7 @@ export function initState(engine: Engine) {
 /** Hitung ulang hasil dari data dan mode foto ganda. */
 export function recalc() {
   if (S.v.length && S.f.length) {
-    const out = S.engine.reconcile({ vouchers: S.v, photos: S.f, mode: S.md, date_order: S.dof });
+    const out = S.engine.reconcile({ vouchers: S.v, photos: S.f, mode: S.md, date_order: S.dof === "auto" && !S.demo ? "dmy" : S.dof });
     S.rows = out.rows; S.bad = out.bad; S.outOfRange = out.out_of_range;
     const diag = diagnose({ vouchers: S.v, photos: S.f, rows: out.rows });
     // Penyebab yang membuat hasil tidak berarti (err/warn) tampil paling atas; info diagnosis di bawah pemeriksaan lain.

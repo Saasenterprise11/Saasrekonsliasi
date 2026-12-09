@@ -45,3 +45,26 @@ describe("total foto = nomor voucher unik", () => {
     expect(uniquePhotoCount(photos)).toBe(3);
   });
 });
+
+import { formatTimeKey, normalizePhotoTimes } from "./recent";
+import { tsEngine } from "./engine/ts-engine";
+describe("waktu foto disamakan ke hari/bulan (seperti Clearing)", () => {
+  const NOW2 = new Date("2026-12-09T05:00:00");
+  it("formatTimeKey", () => {
+    expect(formatTimeKey(20261208024545)).toBe("08/12/2026 02:45:45");
+  });
+  it("baris campur format: pilih foto terbaru yang benar untuk voucher bernomor sama", () => {
+    const photos = normalizePhotoTimes([
+      P("4051550", 0, "07/12/2026 23:44"),                              // gagal OCR, hari/bulan
+      P("4051550_2026-12-08-010000", 60, "08/12/2026 1:00"),             // ulang, lebih baru
+      P("4033968", 160, "10/01/2026 2:38"),                              // baris lama bulan/hari = 1 Okt
+    ], NOW2);
+    expect(photos[0].t).toBe("07/12/2026 23:44:00");
+    expect(photos[1].t).toBe("08/12/2026 01:00:00");
+    expect(photos[2].t).toBe("01/10/2026 02:38:00");
+    const r = tsEngine.reconcile({ vouchers: [{ k: "4051550", qty: 60 }] as any, photos, mode: "newest", date_order: "dmy" } as any);
+    expect(r.rows[0].cnt).toBe(60);
+    expect(r.rows[0].st).toBe("ok");
+    expect(r.issues.some((i) => /tidak konsisten/i.test(i.t))).toBe(false);
+  });
+});

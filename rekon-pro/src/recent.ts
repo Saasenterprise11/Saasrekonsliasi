@@ -46,3 +46,21 @@ export function uniquePhotoCount(photos: Photo[]): number {
   uniqMemo.set(photos, set.size);
   return set.size;
 }
+
+/** Kunci waktu (YYYYMMDDHHMMSS) -> "DD/MM/YYYY HH:MM:SS" (hari/bulan, seperti menu Clearing). */
+export function formatTimeKey(k: number): string {
+  const d = Math.floor(k / 1_000_000), t = k % 1_000_000, p = (n: number, w = 2) => String(n).padStart(w, "0");
+  return `${p(d % 100)}/${p(Math.floor(d / 100) % 100)}/${Math.floor(d / 10_000)} ${p(Math.floor(t / 10_000))}:${p(Math.floor(t / 100) % 100)}:${p(t % 100)}`;
+}
+
+/**
+ * Samakan waktu semua foto ke format hari/bulan yang tidak ambigu, seperti menu Clearing yang selalu membaca hari/bulan.
+ * Sheet bisa bercampur (baris lama bulan/hari, baris baru hari/bulan), jadi tiap baris diputuskan sendiri lewat photoTimeKey.
+ * Baris yang waktunya tidak terbaca dibiarkan apa adanya.
+ */
+export function normalizePhotoTimes(photos: Photo[], now: Date = new Date()): Photo[] {
+  return photos.map((p) => {
+    const k = photoTimeKey(p, now);
+    return k > 0 ? { ...p, t: formatTimeKey(k) } : p;
+  });
+}

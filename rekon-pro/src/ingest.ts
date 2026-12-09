@@ -2,6 +2,7 @@
  * Dari baris spreadsheet/tempelan → data valid. Mendeteksi kolom, memberi pesan
  * yang jelas, dan TIDAK mengganti data lama bila file ditolak.
  */
+import { normalizePhotoTimes } from "./recent";
 import type { Engine, Issue, Photo, RawPhoto, RawVoucher, Voucher } from "./engine/types";
 import { vkey } from "./engine/ts-engine";
 import { isClosed } from "./merge";
@@ -101,7 +102,10 @@ export function ingestPhotoRows(js: Row0[], engine: Engine, sheetFallback = fals
     )] };
   }
   const raw: RawPhoto[] = js.map((r) => ({ n: r[a], c: r[b], t: c ? r[c] : "" }));
-  const { photos, no_count } = engine.preparePhotos(raw);
+  const prepared = engine.preparePhotos(raw);
+  const no_count = prepared.no_count;
+  // Format tanggal Sheet bisa bercampur: samakan ke hari/bulan per baris (seperti menu Clearing) agar "foto terbaru" tidak keliru.
+  const photos = normalizePhotoTimes(prepared.photos);
   const res = photoIssues(photos, no_count);
   const blankNames = raw.filter((r) => String(r.n ?? "").trim() === "" && String(r.c ?? "").trim() !== "").length;
   if (res.ok && blankNames) res.issues.push({ lv: "warn", t: `${blankNames} baris punya Total Count tetapi Nama Foto kosong`, d: "Baris ini dilewati sehingga voucher terkait bisa tampil Tanpa Foto. Penyebab umum: kolom Nama Foto bercampur angka dan teks lalu dibaca kosong oleh Google.", fx: "Muat ulang lewat link Sheet yang memuat gid tab REKAP, atau impor file rekap." });
