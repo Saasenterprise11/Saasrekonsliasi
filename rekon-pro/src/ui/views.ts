@@ -408,7 +408,9 @@ export function tableView(): string {
 function clearingBlock(r: Row): string {
   const ca = r.ca;
   if (!ca) return "";
-  const lead = isLead(S.me), box = (tone: string, body: string) => `<div class="mt-3 rounded-lg border p-3 text-sm ${tone}">${body}</div>`;
+  const lead = isLead(S.me), pend = S.clPend[r.no] ?? {}, box = (tone: string, body: string) => `<div class="mt-3 rounded-lg border p-3 text-sm ${tone}" data-clbox>${body}</div>`;
+  const pick = (k: "conv" | "fix", val: string, label: string, cur?: string) => `<button class="btn btn-sm${cur === val ? " btn-primary" : ""}" data-act="cl-pick" data-k="${k}" data-v="${val}" aria-pressed="${cur === val}">${label}</button>`;
+  const saveBtn = (on: boolean) => `<button class="btn btn-primary btn-sm mt-2 w-full" data-act="cl-save"${on ? "" : " disabled"}>Simpan validasi</button>`;
   const btn = (act: string, label: string, attrs = "") => `<button class="btn btn-sm" data-act="${act}" ${attrs}>${label}</button>`;
   let h = "";
   if (ca.conv) {
@@ -417,14 +419,14 @@ function clearingBlock(r: Row): string {
   }
   if (ca.sat) {
     const s = ca.sat;
-    h += box(ISSUE_BOX.warn, `<b>Kemungkinan beda satuan</b>: Qty WMS ${r.qty == null ? "–" : fmt(r.qty)} = count foto ${r.cnt == null ? "–" : fmt(r.cnt)} dengan ${esc(convText(s.f))}.${s.n > 1 ? `<div class="mt-1 text-ink-2">Pola sama di ${s.n} voucher item ini.</div>` : ""}${lead ? `<div class="mt-2 flex flex-wrap gap-2">${btn("cl-conv", "✔ Hanya voucher ini", `data-scope="v" data-f="${s.f}"`)}${r.item ? btn("cl-conv", "✔ Berlaku untuk item ini", `data-scope="i" data-f="${s.f}"`) : ""}</div>` : `<div class="mt-1 text-ink-2">Validasi oleh Supervisor.</div>`}`);
+    h += box(ISSUE_BOX.warn, `<b>Kemungkinan beda satuan</b>: Qty WMS ${r.qty == null ? "–" : fmt(r.qty)} = count foto ${r.cnt == null ? "–" : fmt(r.cnt)} dengan ${esc(convText(s.f))}.${s.n > 1 ? `<div class="mt-1 text-ink-2">Pola sama di ${s.n} voucher item ini.</div>` : ""}${lead ? `<div class="mt-2 flex flex-wrap gap-2" data-cl="conv">${pick("conv", "v", "Hanya voucher ini", pend.conv)}${r.item ? pick("conv", "i", "Berlaku untuk item ini", pend.conv) : ""}</div>${saveBtn(!!pend.conv)}` : `<div class="mt-1 text-ink-2">Validasi oleh Supervisor.</div>`}`);
   }
   if (ca.fx) {
     h += box(ISSUE_BOX.ok, `<b>Salah ketik divalidasi</b>: voucher ${esc(r.no)} memakai foto bernomor <b class="num">${esc(ca.fx.to)}</b> (oleh ${esc(ca.fx.by)}).${lead ? `<div class="mt-2">${btn("cl-fix-undo", "Batalkan")}</div>` : ""}`);
   }
   if (ca.mr) {
     const m = ca.mr;
-    h += box(ISSUE_BOX.warn, `<b>Mungkin salah ketik</b>: ada foto bernomor <b class="num">${esc(m.k)}</b> tanpa voucher (count ${m.cnt == null ? "tak terbaca" : fmt(m.cnt)}). Keyakinan: <b>${m.rank}</b>.${lead ? `<div class="mt-2 flex flex-wrap gap-2">${btn("cl-fix", "✔ Benar, foto " + esc(m.k), `data-to="${esc(m.k)}"`)}${btn("cl-typo-hide", "Bukan")}</div>` : `<div class="mt-1 text-ink-2">Validasi oleh Supervisor.</div>`}`);
+    h += box(ISSUE_BOX.warn, `<b>Mungkin salah ketik</b>: ada foto bernomor <b class="num">${esc(m.k)}</b> tanpa voucher (count ${m.cnt == null ? "tak terbaca" : fmt(m.cnt)}). Keyakinan: <b>${m.rank}</b>.${lead ? `<div class="mt-2 flex flex-wrap gap-2" data-cl="fix">${pick("fix", "ok", "Benar, foto " + esc(m.k), pend.fix)}${pick("fix", "no", "Bukan", pend.fix)}</div>${saveBtn(!!pend.fix)}` : `<div class="mt-1 text-ink-2">Validasi oleh Supervisor.</div>`}`);
   }
   return h;
 }

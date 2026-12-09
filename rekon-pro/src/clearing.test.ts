@@ -108,3 +108,28 @@ describe("impor voucher dengan nomor tidak rapi", () => {
     expect(res.vouchers.map((v) => v.k).sort()).toEqual(["4051602", "4051603", "4051604"]);
   });
 });
+
+import { pendingAction } from "./clearing";
+describe("pilih dulu, lalu Simpan (pendingAction)", () => {
+  const sat = (extra: Partial<Row> = {}) => R({ no: "4000001", qty: 1200, cnt: 48, d: -1152, st: "wl", item: "A", ca: { sat: { f: 25, n: 1 } }, ...extra });
+  const mr = R({ no: "4000002", qty: 60, cnt: null, d: null, st: "no", n: 0, ca: { mr: { k: "4000010", rank: "qty sama", cnt: 60 } } });
+  it("tanpa pilihan: tidak ada yang disimpan", () => {
+    expect(pendingAction(sat(), undefined)).toBeNull();
+    expect(pendingAction(sat(), {})).toBeNull();
+    expect(pendingAction(undefined, { conv: "v" })).toBeNull();
+  });
+  it("satuan: per voucher atau per item", () => {
+    expect(pendingAction(sat(), { conv: "v" })).toEqual({ kind: "conv", scope: "v", f: 25 });
+    expect(pendingAction(sat(), { conv: "i" })).toEqual({ kind: "conv", scope: "i", f: 25 });
+  });
+  it("per item tanpa nama item jatuh ke per voucher", () => {
+    expect(pendingAction(sat({ item: "" }), { conv: "i" })).toEqual({ kind: "conv", scope: "v", f: 25 });
+  });
+  it("salah ketik: benar atau bukan", () => {
+    expect(pendingAction(mr, { fix: "ok" })).toEqual({ kind: "fix-ok", to: "4000010" });
+    expect(pendingAction(mr, { fix: "no" })).toEqual({ kind: "fix-no" });
+  });
+  it("pilihan basi (saran sudah hilang) diabaikan", () => {
+    expect(pendingAction(R({ no: "4000003", st: "ok" }), { conv: "v", fix: "ok" })).toBeNull();
+  });
+});

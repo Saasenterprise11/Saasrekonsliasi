@@ -3,7 +3,7 @@ import { loadEngine } from "./engine";
 import {
   S, initState, notify, setFilters, setMe, setMode, setQad, setRenderer, importPaste,
   importPhotoFile, importVoucherFile, loadDemoData, resetData, saveNote, toast,
-  clConvSet, clConvUndo, clFixSet, clFixUndo, clRejectTypo,
+  clCommit, clConvUndo, clFixUndo, clPick,
   SYNC_EVERY_MS, setDateOrder, setUploadMode, clearPending, compareNow, renderPending, setSync, syncNow,
 } from "./state";
 import { isAppsScriptUrl, parseSheetUrl } from "./sheetSync";
@@ -103,11 +103,21 @@ const ACT: Record<string, Handler> = {
   "dlg-no": () => closeDlg(),
   compare: () => { void compareNow(); },
   "copy-bad": () => { void navigator.clipboard?.writeText(S.bad.join("\n")).then(() => toast(`${S.bad.length} nama disalin`), () => toast("Tidak bisa menyalin. Salin manual dari daftar.", "warn")); },
-  "cl-conv": (el) => { if (S.drawer) { clConvSet(S.drawer, el.dataset.scope === "i" ? "i" : "v", Number(el.dataset.f)); notify(); } },
+  "cl-pick": (el) => {
+    if (!S.drawer) return;
+    clPick(S.drawer, el.dataset.k === "conv" ? "conv" : "fix", String(el.dataset.v));
+    // tanpa render ulang supaya catatan yang sedang diketik tidak hilang
+    el.closest("[data-cl]")?.querySelectorAll<HTMLElement>("[data-act=cl-pick]").forEach((b) => { const on = b === el; b.classList.toggle("btn-primary", on); b.setAttribute("aria-pressed", String(on)); });
+    el.closest("[data-clbox]")?.querySelector<HTMLButtonElement>("[data-act=cl-save]")?.removeAttribute("disabled");
+  },
+  "cl-save": () => {
+    if (!S.drawer) return;
+    const no = S.drawer, typed = noteValue().trim();
+    if (typed !== (S.notes[no]?.note ?? "").trim()) saveNote(no, typed); // jangan sampai catatan yang sedang diketik hilang
+    if (clCommit(no)) notify();
+  },
   "cl-conv-undo": () => { if (S.drawer) { clConvUndo(S.drawer); notify(); } },
-  "cl-fix": (el) => { if (S.drawer && el.dataset.to) { clFixSet(S.drawer, el.dataset.to); notify(); } },
   "cl-fix-undo": () => { if (S.drawer) { clFixUndo(S.drawer); notify(); } },
-  "cl-typo-hide": () => { if (S.drawer) { clRejectTypo(S.drawer); notify(); } },
   grp: (el) => { setFilters({ gr: S.filters.gr === el.dataset.k ? "all" : String(el.dataset.k), st: "fu" }); S.tab = "list"; S.pg = 1; notify(); },
   "sync-save": () => {
     const v = $<HTMLInputElement>("#sheet-url")?.value ?? "";
@@ -164,10 +174,11 @@ const ACT: Record<string, Handler> = {
   open: (el) => openDrawer(String(el.dataset.no)),
   close: closeDrawer,
   nav: (el) => { const l = list(), i = l.findIndex((x) => x.no === S.drawer), n = l[i + Number(el.dataset.d)]; if (n) openDrawer(n.no); },
-  save: () => { if (!S.drawer) return; saveNote(S.drawer, noteValue()); S.drawer = null; notify(); toast(S.storeErr ? "Catatan hanya tersimpan sementara: penyimpanan browser bermasalah" : "Catatan disimpan", S.storeErr ? "warn" : "ok"); },
+  save: () => { if (!S.drawer) return; clCommit(S.drawer); saveNote(S.drawer, noteValue()); S.drawer = null; notify(); toast(S.storeErr ? "Catatan hanya tersimpan sementara: penyimpanan browser bermasalah" : "Catatan disimpan", S.storeErr ? "warn" : "ok"); },
   "save-next": () => {
     if (!S.drawer) return;
     const l = list(), nx = l[l.findIndex((x) => x.no === S.drawer) + 1];
+    clCommit(S.drawer);
     saveNote(S.drawer, noteValue());
     S.drawer = nx ? nx.no : null; notify(); toast("Catatan disimpan");
   },

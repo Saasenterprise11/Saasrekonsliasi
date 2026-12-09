@@ -133,3 +133,15 @@ export function applyClearing(input: Row[], store: ClStore, by = "-"): ClResult 
   void by;
   return { rows, conv, fixed, sugSat, sugTypo };
 }
+
+export type Pend = { conv?: "v" | "i"; fix?: "ok" | "no" };
+export type PendingAction = { kind: "conv"; scope: "v" | "i"; f: number } | { kind: "fix-ok"; to: string } | { kind: "fix-no" } | null;
+
+/** Apa yang harus disimpan untuk satu voucher dari pilihan yang tertunda; null bila tidak ada pilihan yang berlaku. */
+export function pendingAction(r: Row | undefined, p: Pend | undefined): PendingAction {
+  if (!r || !p) return null;
+  if (p.conv && r.ca?.sat) return { kind: "conv", scope: p.conv === "i" && itemKey(r) ? "i" : "v", f: r.ca.sat.f };
+  if (p.fix === "ok" && r.ca?.mr) return { kind: "fix-ok", to: r.ca.mr.k };
+  if (p.fix === "no" && r.ca?.mr) return { kind: "fix-no" };
+  return null;
+}

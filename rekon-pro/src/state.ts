@@ -1,5 +1,5 @@
 /** Keadaan aplikasi, penyimpanan lokal, dan aksi data. */
-import { type ClStore, applyClearing, emptyCl, itemKey } from "./clearing";
+import { type ClStore, applyClearing, emptyCl, itemKey, pendingAction } from "./clearing";
 import { newestPhotos } from "./recent";
 import type { DateOrderOpt, DupMode, Engine, Issue, Photo, Row, Voucher } from "./engine/types";
 import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
@@ -62,6 +62,8 @@ export interface AppState {
   /** Format tanggal bergaris miring pada waktu foto di Sheet. auto = disimpulkan dari data. */
   dof: DateOrderOpt;
   cl: ClStore;
+  /** pilihan validasi yang belum disimpan, per nomor voucher (tidak disimpan ke perangkat) */
+  clPend: Record<string, { conv?: "v" | "i"; fix?: "ok" | "no" }>;
   /** Upload voucher: gabung (data sama tidak dobel, yang Close tidak berubah) atau ganti semua. */
   um: "merge" | "replace";
   /** Ringkasan upload voucher terakhir (hanya sesi ini). */
@@ -137,7 +139,7 @@ export function initState(engine: Engine) {
     vsum: null,
     rows: [], bad: [], outOfRange: 0, checks: [], vi: [], fi: [],
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
-    cl: { ...emptyCl(), ...jget<Partial<ClStore>>(K.cl, {}) },
+    cl: { ...emptyCl(), ...jget<Partial<ClStore>>(K.cl, {}) }, clPend: {},
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
     sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", via: "", expected: 0, pin: "", blank: 0, recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
@@ -281,6 +283,21 @@ const clBy = () => S.me.name || "-";
 const clAt = () => new Date().toISOString();
 
 /** Validasi satuan: scope "v" hanya voucher ini, "i" semua voucher item yang sama. */
+/** Pilih dulu (belum diterapkan); diterapkan saat Simpan. */
+export function clPick(no: string, k: "conv" | "fix", v: string) {
+  S.clPend[no] = { ...(S.clPend[no] ?? {}), [k]: v } as (typeof S.clPend)[string];
+}
+/** Terapkan pilihan validasi yang tertunda untuk satu voucher. Mengembalikan true bila ada yang disimpan. */
+export function clCommit(no: string): boolean {
+  const act = pendingAction(S.rows.find((x) => x.no === no), S.clPend[no]);
+  delete S.clPend[no];
+  if (!act) return false;
+  if (act.kind === "conv") clConvSet(no, act.scope, act.f);
+  else if (act.kind === "fix-ok") clFixSet(no, act.to);
+  else clRejectTypo(no);
+  return true;
+}
+
 export function clConvSet(no: string, scope: "v" | "i", f: number) {
   const r = S.rows.find((x) => x.no === no);
   const key = scope === "i" && r && itemKey(r) ? "i:" + itemKey(r) : "v:" + no;
