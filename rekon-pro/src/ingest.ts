@@ -2,6 +2,7 @@
  * Dari baris spreadsheet/tempelan → data valid. Mendeteksi kolom, memberi pesan
  * yang jelas, dan TIDAK mengganti data lama bila file ditolak.
  */
+import { voucherNoTolerant } from "./clearing";
 import { normalizePhotoTimes } from "./recent";
 import type { Engine, Issue, Photo, RawPhoto, RawVoucher, Voucher } from "./engine/types";
 import { vkey } from "./engine/ts-engine";
@@ -16,6 +17,9 @@ export interface VoucherResult { ok: boolean; vouchers: Voucher[]; issues: Issue
 export interface PhotoResult { ok: boolean; photos: Photo[]; issues: Issue[] }
 
 const err = (t: string, d: string, fx: string): Issue => ({ lv: "err", t, d, fx });
+
+/** Nomor yang lolos aturan ketat dipakai apa adanya; yang tidak rapi ("No. 4051602", banyak nomor, nomor terselip) dirapikan seperti menu Clearing. */
+const tolerantNo = (x: unknown): unknown => (vkey(x) ? x : voucherNoTolerant(x) ?? x);
 
 export function ingestVouchers(js: Row0[], engine: Engine): VoucherResult {
   const fail = (i: Issue): VoucherResult => ({ ok: false, vouchers: [], issues: [i] });
@@ -38,7 +42,7 @@ export function ingestVouchers(js: Row0[], engine: Engine): VoucherResult {
   }
 
   const raw: RawVoucher[] = js.map((r) => ({
-    no: r[K.no!],
+    no: tolerantNo(r[K.no!]),
     tgl: str(K.tg && r[K.tg]).slice(0, 10),
     sh: str(K.sh && r[K.sh]).trim(),
     gr: str(K.gr && r[K.gr]).trim().toUpperCase(),

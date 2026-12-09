@@ -1,4 +1,5 @@
 /** Keadaan aplikasi, penyimpanan lokal, dan aksi data. */
+import { type ClStore, applyClearing, emptyCl, itemKey } from "./clearing";
 import { newestPhotos } from "./recent";
 import type { DateOrderOpt, DupMode, Engine, Issue, Photo, Row, Voucher } from "./engine/types";
 import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } from "./domain";
@@ -60,6 +61,7 @@ export interface AppState {
   md: DupMode;
   /** Format tanggal bergaris miring pada waktu foto di Sheet. auto = disimpulkan dari data. */
   dof: DateOrderOpt;
+  cl: ClStore;
   /** Upload voucher: gabung (data sama tidak dobel, yang Close tidak berubah) atau ganti semua. */
   um: "merge" | "replace";
   /** Ringkasan upload voucher terakhir (hanya sesi ini). */
@@ -85,7 +87,7 @@ export interface AppState {
 }
 
 // Kunci sama dengan aplikasi lama supaya data di browser yang sama tetap terbaca.
-const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md2", dof: "rkp.dof", um: "rkp.um", sync: "rkp.sync", log: "rkp.log2" } as const;
+const K = { data: "rkv1", notes: "rkv.notes", qad: "rkv.qad", me: "rkp.me", md: "rkp.md2", dof: "rkp.dof", um: "rkp.um", sync: "rkp.sync", log: "rkp.log2", cl: "rkp.cl" } as const;
 
 let storeErr = false;
 function jget<T>(k: string, d: T): T {
@@ -135,6 +137,7 @@ export function initState(engine: Engine) {
     vsum: null,
     rows: [], bad: [], outOfRange: 0, checks: [], vi: [], fi: [],
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
+    cl: { ...emptyCl(), ...jget<Partial<ClStore>>(K.cl, {}) },
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
     sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", via: "", expected: 0, pin: "", blank: 0, recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
@@ -153,10 +156,11 @@ export function initState(engine: Engine) {
 export function recalc() {
   if (S.v.length && S.f.length) {
     const out = S.engine.reconcile({ vouchers: S.v, photos: S.f, mode: S.md, date_order: S.dof === "auto" && !S.demo ? "dmy" : S.dof });
-    S.rows = out.rows; S.bad = out.bad; S.outOfRange = out.out_of_range;
-    const diag = diagnose({ vouchers: S.v, photos: S.f, rows: out.rows });
+    const cr = applyClearing(out.rows, S.cl, S.me.name);
+    S.rows = cr.rows; S.bad = out.bad; S.outOfRange = out.out_of_range;
+    const diag = diagnose({ vouchers: S.v, photos: S.f, rows: cr.rows });
     // Penyebab yang membuat hasil tidak berarti (err/warn) tampil paling atas; info diagnosis di bawah pemeriksaan lain.
-    S.checks = [...diag.filter((i) => i.lv === "err" || i.lv === "warn"), ...out.issues, ...qualityIssues(out.rows), ...diag.filter((i) => i.lv === "info")];
+    S.checks = [...diag.filter((i) => i.lv === "err" || i.lv === "warn"), ...out.issues, ...qualityIssues(cr.rows), ...diag.filter((i) => i.lv === "info")];
   } else {
     S.rows = []; S.bad = []; S.outOfRange = 0; S.checks = [];
   }
@@ -269,6 +273,39 @@ export function setFilters(patch: Partial<Filters>) {
   S.filters = { ...S.filters, ...patch };
   S.pg = 1;
 }
+
+// ------------------------------------------------------------ validasi gaya Clearing
+
+const clSave = (msg: string) => { jset(K.cl, S.cl); recalc(); toast(msg); };
+const clBy = () => S.me.name || "-";
+const clAt = () => new Date().toISOString();
+
+/** Validasi satuan: scope "v" hanya voucher ini, "i" semua voucher item yang sama. */
+export function clConvSet(no: string, scope: "v" | "i", f: number) {
+  const r = S.rows.find((x) => x.no === no);
+  const key = scope === "i" && r && itemKey(r) ? "i:" + itemKey(r) : "v:" + no;
+  S.cl.conv[key] = { f, by: clBy(), at: clAt() };
+  delete S.cl.rej["c:" + (r ? itemKey(r) : "")];
+  clSave(key[0] === "i" ? "Satuan divalidasi untuk item ini" : "Satuan divalidasi untuk voucher ini");
+}
+/** Batalkan validasi satuan (dan tolak penerapan otomatis untuk item itu). */
+export function clConvUndo(no: string) {
+  const r = S.rows.find((x) => x.no === no);
+  const ik = r ? itemKey(r) : "";
+  delete S.cl.conv["v:" + no]; if (ik) delete S.cl.conv["i:" + ik];
+  if (r?.ca?.conv?.scope === "auto" && ik) S.cl.rej["c:" + ik] = 1;
+  clSave("Validasi satuan dibatalkan");
+}
+export function clFixSet(no: string, to: string) {
+  S.cl.fix[no] = { to, by: clBy(), at: clAt() };
+  delete S.cl.rej["t:" + no];
+  clSave(`Divalidasi: ${no} = foto ${to}`);
+}
+export function clFixUndo(no: string) {
+  delete S.cl.fix[no]; S.cl.rej["t:" + no] = 1;
+  clSave("Dibatalkan: kembali ke perlu dicek");
+}
+export function clRejectTypo(no: string) { S.cl.rej["t:" + no] = 1; clSave("Saran salah ketik disembunyikan"); }
 
 export function saveNote(no: string, note: string, extra: { done?: boolean } = {}) {
   const o = S.notes[no] ?? {};

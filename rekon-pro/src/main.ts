@@ -3,6 +3,7 @@ import { loadEngine } from "./engine";
 import {
   S, initState, notify, setFilters, setMe, setMode, setQad, setRenderer, importPaste,
   importPhotoFile, importVoucherFile, loadDemoData, resetData, saveNote, toast,
+  clConvSet, clConvUndo, clFixSet, clFixUndo, clRejectTypo,
   SYNC_EVERY_MS, setDateOrder, setUploadMode, clearPending, compareNow, renderPending, setSync, syncNow,
 } from "./state";
 import { isAppsScriptUrl, parseSheetUrl } from "./sheetSync";
@@ -102,6 +103,11 @@ const ACT: Record<string, Handler> = {
   "dlg-no": () => closeDlg(),
   compare: () => { void compareNow(); },
   "copy-bad": () => { void navigator.clipboard?.writeText(S.bad.join("\n")).then(() => toast(`${S.bad.length} nama disalin`), () => toast("Tidak bisa menyalin. Salin manual dari daftar.", "warn")); },
+  "cl-conv": (el) => { if (S.drawer) { clConvSet(S.drawer, el.dataset.scope === "i" ? "i" : "v", Number(el.dataset.f)); notify(); } },
+  "cl-conv-undo": () => { if (S.drawer) { clConvUndo(S.drawer); notify(); } },
+  "cl-fix": (el) => { if (S.drawer && el.dataset.to) { clFixSet(S.drawer, el.dataset.to); notify(); } },
+  "cl-fix-undo": () => { if (S.drawer) { clFixUndo(S.drawer); notify(); } },
+  "cl-typo-hide": () => { if (S.drawer) { clRejectTypo(S.drawer); notify(); } },
   grp: (el) => { setFilters({ gr: S.filters.gr === el.dataset.k ? "all" : String(el.dataset.k), st: "fu" }); S.tab = "list"; S.pg = 1; notify(); },
   "sync-save": () => {
     const v = $<HTMLInputElement>("#sheet-url")?.value ?? "";

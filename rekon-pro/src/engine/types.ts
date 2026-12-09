@@ -79,6 +79,8 @@ export interface Row {
   dup: string;
   d: number | null;
   st: Status;
+  /** Penyesuaian gaya Clearing (satuan, salah ketik); diisi lapisan aplikasi, bukan mesin. */
+  ca?: import("../clearing").RowAdj;
 }
 
 export type Level = "err" | "warn" | "info" | "ok";

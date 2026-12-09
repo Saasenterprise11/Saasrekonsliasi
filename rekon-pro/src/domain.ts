@@ -232,7 +232,7 @@ export function exportMatrix(rows: Row[], notes: Notes): (string | number)[][] {
       return [
         r.no, r.pic || "", r.lo || "", r.tgl, r.gr, r.sh,
         r.qty ?? "", r.cnt ?? "", r.d ?? "",
-        STATUS_LABEL[r.st] + (r.dup ? ` (foto ganda: ${r.dup})` : ""),
+        STATUS_LABEL[r.st] + (r.dup ? ` (foto ganda: ${r.dup})` : "") + (r.ca?.conv ? " (satuan divalidasi)" : "") + (r.ca?.fx ? ` (salah ketik, foto ${r.ca.fx.to})` : ""),
         r.n, r.ft, n.done ? "Sudah dicek" : r.st === "ok" ? "" : "Belum", n.note || "", n.by || "",
       ];
     }),
