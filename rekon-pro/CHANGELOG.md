@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 5.15.1
+- Hanya voucher dari laporan yang diunggah yang dihitung: foto tanpa voucher tidak lagi masuk "Perlu tindak lanjut" maupun daftar bawaan; tetap bisa dilihat lewat filter status "Tanpa voucher".
+
 ## 5.3.3
 - Sinkron Sheet: nama foto yang dikosongkan gviz (kolom campuran angka/teks) dipulihkan per potongan kecil (maks 250 baris, 4 permintaan paralel, potongan lama di-cache) sehingga tipe tiap potongan seragam. Sebelumnya satu potongan besar tetap kehilangan nama.
 

@@ -47,7 +47,8 @@ export const isLead = (me: Me) => me.role !== "shift";
 /** Semua peran boleh impor: Team Shift yang menyusun laporan, mengimpor, dan memeriksa datanya. */
 export const canImport = (_me: Me) => true;
 export const isDone = (r: Row, notes: Notes) => !!notes[r.no]?.done;
-export const needsFollowUp = (r: Row, notes: Notes) => r.st !== "ok" && !isDone(r, notes);
+/** Hanya voucher dari laporan WMS yang diunggah; foto tanpa voucher ("or") tidak ikut tindak lanjut. */
+export const needsFollowUp = (r: Row, notes: Notes) => r.st !== "ok" && r.st !== "or" && !isDone(r, notes);
 const p2 = (n: number) => String(n).padStart(2, "0");
 /** Tanggal lokal perangkat, format YYYY-MM-DD. */
 export const todayISO = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
@@ -100,7 +101,7 @@ export function tableRows(rows: Row[], me: Me, f: Filters, notes: Notes): Row[] 
   return rows
     .filter((r) => {
       if (!inScope(r, me, f, true)) return false;
-      if (f.st === "all") return true;
+      if (f.st === "all") return r.st !== "or"; // bawaan: hanya voucher yang diunggah; foto tanpa voucher lewat filter "Tanpa voucher"
       if (f.st === "dup") return !!r.dup;
       if (f.st === "fu") return needsFollowUp(r, notes);
       return r.st === f.st;
@@ -145,7 +146,7 @@ export function kpis(rows: Row[], me: Me, f: Filters, notes: Notes): Kpis {
     selisih: sumCnt(wf) - sumQty(wf),
     noPhotoQty: sumQty(vr.filter((r) => r.st === "no")),
     followUp: sc.filter((r) => needsFollowUp(r, notes)).length,
-    checked: sc.filter((r) => r.st !== "ok" && isDone(r, notes)).length,
+    checked: sc.filter((r) => r.st !== "ok" && r.st !== "or" && isDone(r, notes)).length,
     byStatus,
     scopeSize: sc.length,
   };
