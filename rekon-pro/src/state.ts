@@ -376,6 +376,38 @@ async function recoverBlanks(ref: NonNullable<ReturnType<typeof parseSheetUrl>>,
   return { rows, recovered };
 }
 
+/**
+ * Hanya foto milik voucher yang diunggah yang dibutuhkan. Bila foto untuk nomor-nomor itu belum lengkap di data utama
+ * (gviz memotong atau mengosongkan baris), pindai Sheet dari bawah ke atas per potongan 200 baris sampai nomor foto
+ * lebih kecil daripada voucher terkecil, lalu gabungkan.
+ */
+async function scanForVouchers(ref: NonNullable<ReturnType<typeof parseSheetUrl>>, rows: Row0[], keys: string[], expected: number): Promise<{ rows: Row0[]; added: number }> {
+  const nums = keys.map((k) => Number(String(k).slice(0, 7))).filter((n) => n > 0);
+  if (!nums.length || !rows.length) return { rows, added: 0 };
+  const lo = Math.min(...nums);
+  const [nk] = nameCountKeys(rows[0]);
+  const have = new Set<string>();
+  for (const r of rows) { const m = /^\s*(\d{7})/.exec(String(r[nk] ?? "")); if (m) have.add(m[1]); }
+  const missing = keys.filter((k) => !have.has(String(k).slice(0, 7))).length;
+  if (missing <= keys.length * 0.02) return { rows, added: 0 };
+  const SZ = 200;
+  let end = Math.max(rows.length + 1, expected) + 700, out = rows, added = 0, empty = 0;
+  for (let i = 0; i < 45 && end > 2; i++, end -= SZ) {
+    const k = `${ref.id}|S${end}`;
+    let t = tailCache.get(k);
+    if (t === undefined) {
+      const url = tailCsvUrl(ref, Math.max(2, end - SZ + 1), end);
+      try { const res = url ? await fetch(url, { cache: "no-store" }) : null; t = res && res.ok ? await res.text() : ""; } catch { t = ""; }
+      if (t && i >= 3) tailCache.set(k, t);
+    }
+    if (!t) { if (++empty > 6) break; continue; }
+    const m = mergeTail(out, t); out = m.rows; added += m.recovered;
+    const ns = [...t.matchAll(/(?:^|\n)"?\s*(\d{7})/g)].map((x) => Number(x[1]));
+    if (ns.length && Math.max(...ns) < lo - 300) break;
+  }
+  return { rows: out, added };
+}
+
 /** Tarik rekap foto dari Google Sheet, hitung ulang hanya bila isinya berubah. */
 export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "error" | "skipped"> {
   const ref = parseSheetUrl(S.sync.url);
@@ -394,6 +426,8 @@ export async function syncNow(o: SyncOpts = {}): Promise<"changed" | "same" | "e
     if (via === "gviz") {
       const r = await recoverBlanks(ref, rowsIn);
       rowsAll = r.rows; recovered = r.recovered;
+      const sc = await scanForVouchers(ref, rowsAll, S.v.map((v) => v.k), sheetTotal(rowsIn));
+      rowsAll = sc.rows; recovered += sc.added;
       if (recovered > 0) viaUsed = "gviz+tail";
     }
     const ing = ingestPhotoRows(rowsAll, S.engine);

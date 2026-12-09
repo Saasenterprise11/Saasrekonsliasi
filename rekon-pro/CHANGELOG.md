@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 5.15.2
+- Compare hanya untuk voucher yang diunggah: bila foto untuk nomor voucher itu belum lengkap di tarikan utama, Sheet dipindai dari bawah per 200 baris sampai nomor foto di bawah voucher terkecil, lalu digabung (tidak lagi bergantung pada seluruh ±19 ribu baris).
+
 ## 5.15.1
 - Hanya voucher dari laporan yang diunggah yang dihitung: foto tanpa voucher tidak lagi masuk "Perlu tindak lanjut" maupun daftar bawaan; tetap bisa dilihat lewat filter status "Tanpa voucher".
 
