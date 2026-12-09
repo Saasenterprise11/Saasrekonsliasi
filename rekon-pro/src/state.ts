@@ -6,6 +6,7 @@ import { type Filters, type Me, type Notes, type Qad, defaultFilters, kpis } fro
 import { demoData } from "./demo";
 import { qualityIssues } from "./quality";
 import { diagnose } from "./diagnose";
+import { NOTE_MAX } from "./validate";
 import { type MergeStats, mergeVouchers } from "./merge";
 import { type SyncFailure, SYNC_MESSAGES, csvToRows, isAppsScriptUrl, matrixToRows, sheetTotal, looksLikeHtml, mergeTail, nameCountKeys, parseSheetUrl, tailCsvUrl, sheetCsvUrl, sheetExportUrl } from "./sheetSync";
 import type { Row0 } from "./ingest";
@@ -342,13 +343,13 @@ export function clRejectTypo(no: string) { S.cl.rej["t:" + no] = 1; clSave("Sara
 export function saveNote(no: string, note: string, extra: { done?: boolean } = {}) {
   const o = S.notes[no] ?? {};
   const now = new Date().toISOString();
-  S.notes[no] = { ...o, note: note.trim(), by: S.me.name, at: now, ...extra,
+  S.notes[no] = { ...o, note: note.trim().slice(0, NOTE_MAX), by: S.me.name, at: now, ...extra,
     ...(extra.done === undefined ? {} : { doneBy: extra.done ? S.me.name : "", doneAt: extra.done ? now : "" }) };
   jset(K.notes, S.notes);
 }
 
 export function setQad(key: string, value: string) {
-  const v = value.replace(/[^\d]/g, "");
+  const v = value.replace(/[^\d]/g, "").slice(0, 8); // maks 99.999.999
   if (v === "") delete S.qad[key]; else S.qad[key] = v;
   jset(K.qad, S.qad);
 }

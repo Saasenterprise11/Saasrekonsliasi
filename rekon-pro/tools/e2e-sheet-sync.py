@@ -12,7 +12,7 @@ def check(name, ok):
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 1366, "height": 800}); pg = ctx.new_page()
     def sheet(route):
-        state["hits"] += 1
+        if ID in route.request.url: state["hits"] += 1   # Sheet bawaan (monitor) tidak dihitung
         route.fulfill(status=200, content_type="text/csv", body=state["csv"], headers={"access-control-allow-origin": "*"})
     pg.route(re.compile(r"https://docs\.google\.com/spreadsheets/.*"), sheet)
     pg.clock.install()

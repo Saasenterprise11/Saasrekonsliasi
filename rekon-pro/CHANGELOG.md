@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 5.16.0 — 2026-12-09
+**Clearing wajib validasi.**
+- Voucher yang **belum sesuai** wajib punya **alasan clearing** yang bermakna sebelum *Simpan*, *Simpan & berikutnya*, atau *Sudah dicek*. Ditolak bila kosong, terlalu singkat (< 5 karakter), tidak bermakna (mis. `aaaaa`, `-----`), atau lebih dari 300 karakter. Voucher **Sesuai**: catatan opsional. *Buka kembali* tidak butuh alasan.
+- Pesan galat muncul di bawah kolom (aria-invalid, role=alert), detail tetap terbuka dan fokus kembali ke kolom; galat hilang langsung begitu alasan sah. Penghitung karakter `n/300`. Semua pilihan "Isi cepat" otomatis sah.
+- Pengaman di state: catatan dipotong 300 karakter, angka QAD maksimal 8 digit.
+- Tes: `validate.test.ts` (9, termasuk acak) dan `e2e-clearing.py` (17 pemeriksaan). Tes usang `e2e-photo-names` dan `e2e-sheet-sync` disesuaikan dengan aturan nama foto terbaru dan pemantauan Sheet bawaan.
+
 ## Hasil clearing tampil saat impor
 - Halaman Data punya kartu **Hasil clearing** yang terbarui langsung setiap kali impor selesai (spinner "Clearing dihitung…" selama file dibaca): jumlah satuan dikonversi, salah ketik diperbaiki, saran beda satuan, saran salah ketik; lalu daftar voucher yang dikoreksi/disarankan (saran yang butuh keputusan di atas), **filter PIC**, dan ketuk baris untuk membuka detail validasi.
 - Notifikasi setelah impor menambahkan ringkasan ("Clearing: 2 satuan dikonversi, 2 saran perlu dicek").

@@ -8,6 +8,7 @@ import {
   canImport, visibleToMe, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, currentShift, defaultFilters, qadLocked, shiftDay, shiftWindow,
 } from "../domain";
 import { isClosed } from "../merge";
+import { noteRequired } from "../validate";
 import { S, SYNC_EVERY_MS } from "../state";
 import { dcls, esc, fD, fDT, fmt, icon, pctS, sgn, shortItem, type IconName } from "./format";
 
@@ -476,13 +477,14 @@ export function drawerView(): string {
     <div class="grid grid-cols-3 gap-2">${kv("Qty WMS", r.qty == null ? "–" : fmt(r.qty))}${kv("Count foto", r.cnt == null ? "–" : fmt(r.cnt))}${kv("Selisih", `<span class="${r.d == null ? "" : dcls(r.d)}">${r.d == null ? "–" : sgn(r.d)}</span>`)}</div>
     ${r.dup ? `<p class="mt-3 text-sm text-muted">Foto ganda ×${r.n} (count: ${esc(r.dup)}), dihitung 1.</p>` : ""}
     <div class="mt-3 flex gap-3 rounded-lg border p-3 text-sm ${tone}">${icon(r.st === "ok" ? "check" : "info", "mt-0.5")}<div class="text-ink"><b>${esc(STATUS_HELP[r.st][0])}</b><div class="mt-1 text-ink-2">${r.st === "ok" ? esc(STATUS_HELP[r.st][1]) : "<b>Tindakan:</b> " + esc(STATUS_HELP[r.st][1])}</div></div></div>
-${clearingBlock(r)}
-    <label class="mt-5 block text-sm font-medium" for="note">Catatan / penjelasan selisih</label>
+    ${clearingBlock(r)}
+    <label class="mt-5 block text-sm font-medium" for="note">${noteRequired(r.st) ? `Alasan clearing <span class="font-normal text-st-no">(wajib)</span>` : "Catatan <span class=\"font-normal text-muted\">(opsional)</span>"}</label>
     <select class="inp mt-1 block w-full" data-chg="quicknote" aria-label="Isi cepat catatan"><option value="">Isi cepat catatan…</option>${QUICK.map((q) => `<option>${q}</option>`).join("")}</select>
-    <textarea id="note" rows="3" class="inp mt-2 block h-auto w-full py-2" placeholder="Mis. foto diulang, voucher dikoreksi, dll.">${esc(n.note || "")}</textarea>
+    <textarea id="note" rows="3" maxlength="300" class="inp mt-2 block h-auto w-full py-2" aria-required="${noteRequired(r.st)}" aria-invalid="false" aria-describedby="note-err note-count" placeholder="Mis. foto diulang, voucher dikoreksi, dll.">${esc(n.note || "")}</textarea>
+    <div class="mt-1 flex items-start justify-between gap-3"><p id="note-err" class="hidden text-xs font-medium text-st-no" role="alert"></p><span id="note-count" class="ml-auto shrink-0 text-xs text-faint" aria-live="off">${(n.note || "").length}/300</span></div>
     ${n.by ? `<p class="mt-1 text-xs text-muted">Terakhir oleh ${esc(n.by)} · ${fDT(n.at || "")}</p>` : ""}
     <details class="mt-5 rounded-lg border border-line"><summary class="tap cursor-pointer px-3 py-2.5 text-sm font-medium">Rincian voucher</summary><dl class="divide-y divide-line border-t border-line text-[13px]">${([["Jumlah foto", String(r.n)], ["Tanggal", r.tgl ? fD(r.tgl) : "–"], ["Grup · Shift", r.gr ? `${esc(r.gr)} · ${esc(r.sh)}` : "–"], ["PIC timbang", esc(r.pic || "–")], ["Mesin", esc(r.mc || "–")], ["No lori", esc(r.lo || "–")], ["Waktu foto", esc(r.ft || "–")], ["Nama foto", esc(r.fn || "–")]] as const).map(([l, v]) => `<div class="flex justify-between gap-4 px-3 py-2"><dt class="shrink-0 text-muted">${l}</dt><dd class="num break-all text-right">${v}</dd></div>`).join("")}</dl></details></div>
-  <div class="safe-b grid gap-2 border-t border-line px-4 pt-4"><button class="btn btn-primary h-12 text-base" data-act="save-next">Simpan &amp; berikutnya</button><div class="grid grid-cols-2 gap-2"><button class="btn h-12" data-act="save">Simpan</button>${isLead(S.me) && r.st !== "ok" ? `<button class="btn h-12" data-act="done">${isDone(r, S.notes) ? "Buka kembali" : "Sudah dicek ›"}</button>` : ""}</div></div>`;
+  <div class="safe-b grid gap-2 border-t border-line px-4 pt-4">${noteRequired(r.st) ? `<p class="text-center text-xs text-muted">Alasan wajib diisi sebelum menyimpan voucher yang belum sesuai.</p>` : ""}<button class="btn btn-primary h-12 text-base" data-act="save-next">Simpan &amp; berikutnya</button><div class="grid grid-cols-2 gap-2"><button class="btn h-12" data-act="save">Simpan</button>${isLead(S.me) && r.st !== "ok" ? `<button class="btn h-12" data-act="done">${isDone(r, S.notes) ? "Buka kembali" : "Sudah dicek ›"}</button>` : ""}</div></div>`;
 }
 
 export function toastView(): string {

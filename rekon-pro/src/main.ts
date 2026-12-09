@@ -7,6 +7,7 @@ import {
   SYNC_EVERY_MS, setDateOrder, setUploadMode, clearPending, compareNow, renderPending, setSync, syncNow,
 } from "./state";
 import { isAppsScriptUrl, parseSheetUrl } from "./sheetSync";
+import { NOTE_MAX, validateClearing } from "./validate";
 import { currentShift, qadLocked, exportMatrix, inScope, loriTsv, tableRows, toCsv, toTsv, type SortKey } from "./domain";
 import { dataView, drawerView, homeView, shell, skeletonView, tableView, toastView, menuPanelView, UIS } from "./ui/views";
 
@@ -74,6 +75,23 @@ function openDrawer(no: string) {
 }
 function closeDrawer() { S.drawer = null; renderDrawer(); }
 const noteValue = () => ($<HTMLTextAreaElement>("#note")?.value ?? "");
+
+/** Tampilkan hasil validasi pada kolom alasan (teks galat, aria-invalid, penghitung). */
+function showNote(v: { ok: boolean; message: string }) {
+  const n = $<HTMLTextAreaElement>("#note"), e = $("#note-err"), c = $("#note-count");
+  if (e) { e.textContent = v.ok ? "" : v.message; e.classList.toggle("hidden", v.ok); }
+  if (n) { n.setAttribute("aria-invalid", String(!v.ok)); n.classList.toggle("!border-st-no", !v.ok); }
+  if (c && n) c.textContent = `${n.value.length}/${NOTE_MAX}`;
+}
+
+/** Cegah simpan/clearing bila alasan tidak sah: tampilkan sebabnya, fokus ke kolom, jangan menutup detail. */
+function guardNote(opts: { reopen?: boolean } = {}): boolean {
+  const st = S.rows.find((r) => r.no === S.drawer)?.st ?? "ok";
+  const v = validateClearing(st, noteValue(), opts);
+  showNote(v);
+  if (!v.ok) $<HTMLTextAreaElement>("#note")?.focus(); // pesan sudah tampil di bawah kolom; toast akan menutupi tombol simpan
+  return v.ok;
+}
 
 async function copyText(t: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(t); return true; } catch { /* lanjut ke cadangan */ }
@@ -174,9 +192,9 @@ const ACT: Record<string, Handler> = {
   open: (el) => openDrawer(String(el.dataset.no)),
   close: closeDrawer,
   nav: (el) => { const l = list(), i = l.findIndex((x) => x.no === S.drawer), n = l[i + Number(el.dataset.d)]; if (n) openDrawer(n.no); },
-  save: () => { if (!S.drawer) return; clCommit(S.drawer); saveNote(S.drawer, noteValue()); S.drawer = null; notify(); toast(S.storeErr ? "Catatan hanya tersimpan sementara: penyimpanan browser bermasalah" : "Catatan disimpan", S.storeErr ? "warn" : "ok"); },
+  save: () => { if (!S.drawer || !guardNote()) return; clCommit(S.drawer); saveNote(S.drawer, noteValue()); S.drawer = null; notify(); toast(S.storeErr ? "Catatan hanya tersimpan sementara: penyimpanan browser bermasalah" : "Catatan disimpan", S.storeErr ? "warn" : "ok"); },
   "save-next": () => {
-    if (!S.drawer) return;
+    if (!S.drawer || !guardNote()) return;
     const l = list(), nx = l[l.findIndex((x) => x.no === S.drawer) + 1];
     clCommit(S.drawer);
     saveNote(S.drawer, noteValue());
@@ -185,6 +203,7 @@ const ACT: Record<string, Handler> = {
   done: () => {
     if (!S.drawer) return;
     const cur = S.drawer, l = list(), nx = l[l.findIndex((x) => x.no === cur) + 1], d = !S.notes[cur]?.done;
+    if (!guardNote({ reopen: !d })) return;
     saveNote(cur, noteValue(), { done: d });
     S.drawer = d && nx ? nx.no : null; notify(); toast(d ? "Ditandai sudah dicek" : "Dibuka kembali");
   },
@@ -206,7 +225,7 @@ const CHG: Record<string, (el: HTMLInputElement | HTMLSelectElement) => void> = 
   clpic: (el) => { S.clPic = el.value; notify(); },
   uploadmode: (el) => setUploadMode(el.value as "merge" | "replace"),
   dateorder: (el) => setDateOrder(el.value as "auto" | "dmy" | "mdy"),
-  "file-v": (el) => { const f = (el as HTMLInputElement).files?.[0]; if (f) void importVoucherFile(f); el.value = ""; },
+  "file-v": (el) => { const f = (el as HTMLInputElement).files?.[0]; if (f) void importVoucherFile(f); el.value = ""; showNote(validateClearing(S.rows.find((r) => r.no === S.drawer)?.st ?? "ok", noteValue())); },
   "file-f": (el) => { const f = (el as HTMLInputElement).files?.[0]; if (f) void importPhotoFile(f); el.value = ""; },
   dt: (el) => { setFilters({ dt: el.value }); notify(); },
   gr: (el) => { setFilters({ gr: el.value }); notify(); },
@@ -237,6 +256,8 @@ function bind() {
   });
   document.addEventListener("input", (e) => {
     const t = e.target as HTMLInputElement;
+    // validasi langsung saat mengetik alasan: galat hilang begitu sah, penghitung selalu tampil
+    if (t.id === "note") { const v = validateClearing(S.rows.find((r) => r.no === S.drawer)?.st ?? "ok", t.value); const shown = !$("#note-err")?.classList.contains("hidden"); showNote(v.ok || shown ? v : { ok: true, message: "" }); return; }
     if (t.dataset?.qad) {
       const d = t.value.replace(/[^\d]/g, ""); if (d !== t.value) t.value = d;
       const b = t.parentElement?.querySelector<HTMLButtonElement>("[data-act=qadsave]");
