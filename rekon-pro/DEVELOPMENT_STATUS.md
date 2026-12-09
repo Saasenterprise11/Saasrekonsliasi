@@ -25,3 +25,11 @@
 Token GitHub pernah ditempel di chat: wajib dicabut. Jangan commit `.env` / service-role key.
 
 - 5.2.0: UX operator mobile/tablet selesai (filter lipat, alasan cepat, isi QAD otomatis, dialog konfirmasi). Diuji: 64 unit, e2e desktop 26, mobile/tablet 20, operator 10.
+
+## Pembaruan 2026-12-09
+- Pencocokan: 7 angka dari depan nama foto = no voucher WMS (pembaca toleran dicabut).
+- Sinkron Sheet: pemulihan nama kosong gviz per potongan ≤250 baris; peringatan "terbaca X dari Y" memakai "Total Foto" ringkasan sheet.
+- `src/quality.ts`: pemeriksaan lanjutan (count 0, foto ganda berbeda, selisih ekstrem) + skor kualitas data.
+- Uji nyata: 95 voucher WMS 08/12 (Shift 1 Grup B) vs rekap foto → 94 cocok, 1 selisih (4051682: 524 vs 525).
+- Belum: build WASM Rust, CI (butuh token ber-izin workflow), tes e2e foto-nama (`tools/e2e-photo-names.py`) disesuaikan aturan 7 angka.
+- Deploy: `main` (kode) + `gh-pages` (isi `rekon-pro/dist`).
