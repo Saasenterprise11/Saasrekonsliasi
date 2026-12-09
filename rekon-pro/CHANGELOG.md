@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Persiapan deploy — Supabase & Vercel
+- `supabase/migrations/` (3 berkas): skema, fungsi/RPC/trigger, RLS + hak akses + Realtime. Diuji di PostgreSQL 16: `bash tools/test-db.sh` (RLS per peran, impor oleh Team Shift, kunci QAD, pemetaan jam shift WIB).
+- `vercel.json`, `.env.example`, `docs/DEPLOY.md`, `docs/DATABASE.md`. Aplikasi **belum** terhubung ke Supabase (masih `localStorage`); langkah penyambungan ada di `docs/DATABASE.md`.
+
 ## 5.16.0 — Sumber Apps Script (seperti Clearing)
 - Menu Data menerima link web app Apps Script `/exec` + PIN (App_Reporting2026). Rekap dibaca server lewat `clearingData` (getDisplayValues), jadi tidak ada nama foto hilang akibat inferensi tipe gviz. Jalur Google Sheet biasa tetap ada. PIN disimpan di perangkat ini.
 
