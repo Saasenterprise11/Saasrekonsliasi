@@ -64,6 +64,10 @@ export interface AppState {
   cl: ClStore;
   /** pilihan validasi yang belum disimpan, per nomor voucher (tidak disimpan ke perangkat) */
   clPend: Record<string, { conv?: "v" | "i"; fix?: "ok" | "no" }>;
+  /** Ringkasan hasil clearing dari hitungan terakhir (tidak disimpan). */
+  clr: { conv: number; fixed: number; sugSat: number; sugTypo: number };
+  /** Filter PIC pada kartu "Hasil clearing" (halaman Data). */
+  clPic: string;
   /** Upload voucher: gabung (data sama tidak dobel, yang Close tidak berubah) atau ganti semua. */
   um: "merge" | "replace";
   /** Ringkasan upload voucher terakhir (hanya sesi ini). */
@@ -122,7 +126,7 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined;
 export function toast(msg: string, kind: Toast["kind"] = "ok") {
   S.toast = { msg, kind };
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { S.toast = null; toastFn(); }, 3200);
+  toastTimer = setTimeout(() => { S.toast = null; toastFn(); }, Math.max(3200, msg.length * 55));
   toastFn();
 }
 
@@ -139,7 +143,7 @@ export function initState(engine: Engine) {
     vsum: null,
     rows: [], bad: [], outOfRange: 0, checks: [], vi: [], fi: [],
     filters: defaultFilters(), im: "d", pg: 1, ps: window.innerWidth < 768 ? 25 : 50,
-    cl: { ...emptyCl(), ...jget<Partial<ClStore>>(K.cl, {}) }, clPend: {},
+    cl: { ...emptyCl(), ...jget<Partial<ClStore>>(K.cl, {}) }, clPend: {}, clr: { conv: 0, fixed: 0, sugSat: 0, sugTypo: 0 }, clPic: "all",
     notes: jget<Notes>(K.notes, {}), qad: jget<Qad>(K.qad, {}),
     drawer: null, storeErr: false, busy: false, toast: null,
     sync: { url: migrateSheetUrl(jget<Partial<SyncState> | null>(K.sync, null)?.url), on: true, status: "idle", last: "", rows: 0, err: "", fresh: 0, lastPhoto: "", verified: "", via: "", expected: 0, pin: "", blank: 0, recent: [], ...jget<Partial<SyncState>>(K.sync, {}) },
@@ -160,15 +164,22 @@ export function recalc() {
     const out = S.engine.reconcile({ vouchers: S.v, photos: S.f, mode: S.md, date_order: S.dof === "auto" && !S.demo ? "dmy" : S.dof });
     const cr = applyClearing(out.rows, S.cl, S.me.name);
     S.rows = cr.rows; S.bad = out.bad; S.outOfRange = out.out_of_range;
+    S.clr = { conv: cr.conv, fixed: cr.fixed, sugSat: cr.sugSat, sugTypo: cr.sugTypo };
     const diag = diagnose({ vouchers: S.v, photos: S.f, rows: cr.rows });
     // Penyebab yang membuat hasil tidak berarti (err/warn) tampil paling atas; info diagnosis di bawah pemeriksaan lain.
     S.checks = [...diag.filter((i) => i.lv === "err" || i.lv === "warn"), ...out.issues, ...qualityIssues(cr.rows), ...diag.filter((i) => i.lv === "info")];
   } else {
-    S.rows = []; S.bad = []; S.outOfRange = 0; S.checks = [];
+    S.rows = []; S.bad = []; S.outOfRange = 0; S.checks = []; S.clr = { conv: 0, fixed: 0, sugSat: 0, sugTypo: 0 };
   }
   // filter yang tidak ada lagi di data baru kembali ke "Semua"
   if (S.filters.dt !== "all" && !S.v.some((v) => v.tgl === S.filters.dt)) S.filters.dt = "all";
   if (S.filters.sh !== "all" && !S.v.some((v) => v.sh === S.filters.sh)) S.filters.sh = "all";
+}
+
+/** Ringkasan clearing satu kalimat untuk notifikasi setelah impor ("" bila tidak ada koreksi). */
+export function clearingSummary(): string {
+  const c = S.clr, parts = [c.conv && `${c.conv} satuan dikonversi`, c.fixed && `${c.fixed} salah ketik diperbaiki`, (c.sugSat + c.sugTypo) && `${c.sugSat + c.sugTypo} saran perlu dicek`].filter(Boolean);
+  return parts.length ? `Clearing: ${parts.join(", ")}.` : "";
 }
 
 function commit() {
@@ -176,7 +187,11 @@ function commit() {
   jset(K.data, S.demo ? { v: [], f: [] } : { v: S.v, f: S.f, at: S.at, demo: false }); // data contoh tidak disimpan
   recalc();
   S.pg = 1;
+  // Toast impor yang sudah tampil (mis. "N voucher dimuat") ditambah ringkasan clearing dari hitungan terbaru.
+  const t = clearingSummary();
+  if (t && S.toast?.kind === "ok") S.toast = { ...S.toast, msg: `${S.toast.msg} · ${t}` };
 }
+const withClr = (m: string) => { const t = clearingSummary(); return t ? `${m} · ${t}` : m; };
 
 /** Impor pertama menghapus data contoh dari kedua sisi. */
 function dropDemo() {
@@ -222,7 +237,7 @@ export async function importPhotoFile(file: File) {
     const { rows, fallback } = await readSheet(file, "REKAP");
     const res = ingestPhotoRows(rows, S.engine, fallback);
     S.fi = res.issues;
-    if (res.ok) { dropDemo(); S.f = res.photos; commit(); toast(`${res.photos.length.toLocaleString("id-ID")} baris foto dimuat`); }
+    if (res.ok) { dropDemo(); S.f = res.photos; commit(); toast(withClr(`${res.photos.length.toLocaleString("id-ID")} baris foto dimuat`)); }
   } catch (e) {
     S.fi = [{ lv: "err", t: "File tidak bisa dibaca", d: String(e instanceof Error ? e.message : e) + ". Data sebelumnya tetap dipakai.", fx: "Pastikan file berformat .xlsx, .xls, atau .csv dan tidak rusak." }];
   } finally { S.busy = false; notify(); }
@@ -231,7 +246,7 @@ export async function importPhotoFile(file: File) {
 export function importPaste(text: string) {
   const res = ingestPaste(text, S.engine);
   S.fi = res.issues;
-  if (res.ok) { dropDemo(); S.f = res.photos; commit(); toast(`${res.photos.length.toLocaleString("id-ID")} baris foto dimuat`); }
+  if (res.ok) { dropDemo(); S.f = res.photos; commit(); toast(withClr(`${res.photos.length.toLocaleString("id-ID")} baris foto dimuat`)); }
   notify();
 }
 

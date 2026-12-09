@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Hasil clearing tampil saat impor
+- Halaman Data punya kartu **Hasil clearing** yang terbarui langsung setiap kali impor selesai (spinner "Clearing dihitung…" selama file dibaca): jumlah satuan dikonversi, salah ketik diperbaiki, saran beda satuan, saran salah ketik; lalu daftar voucher yang dikoreksi/disarankan (saran yang butuh keputusan di atas), **filter PIC**, dan ketuk baris untuk membuka detail validasi.
+- Notifikasi setelah impor menambahkan ringkasan ("Clearing: 2 satuan dikonversi, 2 saran perlu dicek").
+- Team Shift hanya melihat koreksi untuk grupnya. Tes: `tools/e2e-clearing.py`.
+
 ## Persiapan deploy — Supabase & Vercel
 - `supabase/migrations/` (3 berkas): skema, fungsi/RPC/trigger, RLS + hak akses + Realtime. Diuji di PostgreSQL 16: `bash tools/test-db.sh` (RLS per peran, impor oleh Team Shift, kunci QAD, pemetaan jam shift WIB).
 - `vercel.json`, `.env.example`, `docs/DEPLOY.md`, `docs/DATABASE.md`. Aplikasi **belum** terhubung ke Supabase (masih `localStorage`); langkah penyambungan ada di `docs/DATABASE.md`.

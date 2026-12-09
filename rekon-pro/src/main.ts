@@ -203,6 +203,7 @@ const CHG: Record<string, (el: HTMLInputElement | HTMLSelectElement) => void> = 
   role: (el) => setMe({ role: el.value as "shift" | "spv" | "admin" }),
   mygroup: (el) => setMe({ group: el.value }),
   mode: (el) => setMode(el.value as "newest" | "last" | "max"),
+  clpic: (el) => { S.clPic = el.value; notify(); },
   uploadmode: (el) => setUploadMode(el.value as "merge" | "replace"),
   dateorder: (el) => setDateOrder(el.value as "auto" | "dmy" | "mdy"),
   "file-v": (el) => { const f = (el as HTMLInputElement).files?.[0]; if (f) void importVoucherFile(f); el.value = ""; },

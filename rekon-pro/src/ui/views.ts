@@ -5,7 +5,7 @@ import type { Issue, Row, Status } from "../engine/types";
 import { dataScore } from "../quality";
 import {
   GROUPS, ROLE_LABEL, STATUS_HELP, STATUS_KEYS, STATUS_LABEL, type Role,
-  canImport, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, currentShift, defaultFilters, qadLocked, shiftDay, shiftWindow,
+  canImport, visibleToMe, groupShift, isDone, isLead, itemStats, kpis, needsFollowUp, qadRecap, tableRows, currentShift, defaultFilters, qadLocked, shiftDay, shiftWindow,
 } from "../domain";
 import { isClosed } from "../merge";
 import { S, SYNC_EVERY_MS } from "../state";
@@ -135,6 +135,34 @@ const sheetBlock = () => `<section><h3 class="text-sm font-semibold">Dari Google
   ${syncStatus() ? `<p class="mt-2 flex items-center gap-2 text-xs text-muted" role="status">${syncStatus()}</p>` : ""}
   <details class="mt-3 text-xs text-muted"><summary class="tap flex cursor-pointer items-center">Cara membagikan Sheet</summary><ul class="mt-2 list-disc space-y-1 pl-5"><li>Google Sheet → Bagikan → Akses umum → <b>Siapa saja yang memiliki link: Pelihat</b>. Atau File → Bagikan → Publikasikan ke web.</li><li>Kolom: Nama Foto, Total Count, Tanggal Foto (judul di baris pertama).</li><li>Siapa pun yang memegang link bisa membaca rekap, jadi jangan taruh data sensitif di tab itu.</li></ul></details></section>`;
 
+/** Hasil clearing untuk orang yang sedang mengimpor: ringkasan, lalu voucher yang dikoreksi/disarankan (bisa difilter PIC). */
+function clearingCard(): string {
+  if (S.busy) return `<section class="card mt-4 p-4" aria-label="Hasil clearing"><h2 class="text-sm font-semibold">Hasil clearing</h2><p class="mt-2 flex items-center gap-2 text-sm text-muted" role="status"><span class="spin"></span>Clearing dihitung setelah file selesai dibaca…</p></section>`;
+  if (!S.rows.length) return "";
+  const c = S.clr, mine = S.rows.filter((r) => r.ca && visibleToMe(r, S.me, undefined, true));
+  const pics = [...new Set(mine.map((r) => r.pic || "(tanpa PIC)"))].sort();
+  const pic = pics.includes(S.clPic) ? S.clPic : "all";
+  const rank = (r: Row) => (r.ca?.sat || r.ca?.mr ? 0 : 1);   // saran yang butuh keputusan lebih dulu
+  const shown = mine.filter((r) => pic === "all" || (r.pic || "(tanpa PIC)") === pic).sort((a, b) => rank(a) - rank(b) || a.no.localeCompare(b.no));
+  const tile = (n: number, label: string, tone: string) => `<div class="rounded-lg border p-2.5 ${n ? tone : "border-line text-muted"}"><div class="num text-xl font-semibold">${fmt(n)}</div><div class="text-xs">${label}</div></div>`;
+  const kind = (r: Row): [string, string] => r.ca?.sat ? ["Kemungkinan beda satuan", ISSUE_BOX.warn] : r.ca?.mr ? ["Mungkin salah ketik", ISSUE_BOX.warn] : r.ca?.conv ? ["Satuan divalidasi", ISSUE_BOX.ok] : ["Salah ketik divalidasi", ISSUE_BOX.ok];
+  const detail = (r: Row) => r.ca?.sat ? `WMS ${r.qty == null ? "–" : fmt(r.qty)} = foto ${r.cnt == null ? "–" : fmt(r.cnt)} · ${esc(convText(r.ca.sat.f))}`
+    : r.ca?.mr ? `foto ${esc(r.ca.mr.k)} tanpa voucher · keyakinan ${r.ca.mr.rank}`
+    : r.ca?.conv ? esc(convText(r.ca.conv.f)) : `memakai foto ${esc(r.ca?.fx?.to ?? "")}`;
+  const item = (r: Row) => { const [t, tone] = kind(r); return `<li><button class="tap grid w-full gap-1 p-3 text-left active:bg-hover" data-act="open" data-no="${esc(r.no)}"><span class="flex items-center justify-between gap-2"><span class="num font-semibold">${esc(r.no)}</span><span class="badge border ${tone}">${t}</span></span><span class="text-xs text-muted">PIC ${esc(r.pic || "–")} · ${esc(r.item)}</span><span class="text-xs text-ink-2">${detail(r)} · kini ${esc(STATUS_LABEL[r.st])}</span></button></li>`; };
+  const head = shown.slice(0, 8), rest = shown.slice(8);
+  const todo = shown.filter((r) => r.ca?.sat || r.ca?.mr).length;
+  return `<section class="card mt-4 p-4" aria-label="Hasil clearing">
+    <div class="flex items-center justify-between gap-3"><h2 class="text-sm font-semibold">Hasil clearing</h2><span class="badge ${c.sugSat + c.sugTypo ? "bg-st-wl-bg text-st-wl" : "bg-st-ok-bg text-st-ok"}" role="status">${c.sugSat + c.sugTypo ? `${fmt(c.sugSat + c.sugTypo)} perlu dicek` : "Tidak ada yang perlu dicek"}</span></div>
+    <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">${tile(c.conv, "Satuan dikonversi", ISSUE_BOX.ok)}${tile(c.fixed, "Salah ketik diperbaiki", ISSUE_BOX.ok)}${tile(c.sugSat, "Saran beda satuan", ISSUE_BOX.warn)}${tile(c.sugTypo, "Saran salah ketik", ISSUE_BOX.warn)}</div>
+    ${mine.length ? `<div class="mt-3 flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-muted">${todo ? `${fmt(todo)} menunggu keputusan · ketuk voucher untuk memvalidasi` : "Semua koreksi sudah divalidasi"}</span>
+      ${pics.length > 1 ? `<label class="sr-only" for="clpic">Filter PIC</label><select id="clpic" class="inp h-9" data-chg="clpic"><option value="all">Semua PIC</option>${pics.map((x) => `<option value="${esc(x)}"${x === pic ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>` : ""}</div>
+      <ul class="mt-2 divide-y divide-line rounded-lg border border-line">${head.map(item).join("")}</ul>
+      ${rest.length ? `<details class="mt-2 rounded-lg border border-line"><summary class="tap flex cursor-pointer items-center px-3 text-sm font-medium">Tampilkan ${fmt(rest.length)} lainnya</summary><ul class="divide-y divide-line border-t border-line">${rest.map(item).join("")}</ul></details>` : ""}`
+      : `<p class="mt-3 text-sm text-muted">Tidak ada koreksi clearing: semua voucher dibaca apa adanya.</p>`}
+  </section>`;
+}
+
 export function dataView(): string {
   const dz = (id: string, n: number, ok: boolean, title: string, a: string, b: string) =>
     `<label for="${id}" class="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed p-3.5 hover:bg-hover ${ok ? "border-st-ok/60 bg-st-ok-bg/40" : "border-line-strong"}">
@@ -172,6 +200,7 @@ export function dataView(): string {
     <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">Format tanggal foto di Sheet
       <select class="inp h-8" data-chg="dateorder" aria-label="Format tanggal foto"><option value="auto"${S.dof === "auto" ? " selected" : ""}>otomatis (disarankan)</option><option value="dmy"${S.dof === "dmy" ? " selected" : ""}>hari/bulan/tahun (19/10/2026)</option><option value="mdy"${S.dof === "mdy" ? " selected" : ""}>bulan/hari/tahun (10/19/2026)</option></select></div>
     ${list.length ? `<div class="mt-4 grid gap-2">${issues(list)}</div>` : ""}
+    ${clearingCard()}
     ${ready ? `<h2 class="mb-2 mt-5 flex items-center justify-between text-sm font-semibold">Pemeriksaan data<span class="badge ${dataScore(S.rows) >= 95 ? "bg-st-ok-bg text-st-ok" : "bg-st-ocr-bg text-st-ocr"}">Kualitas data ${dataScore(S.rows)}/100</span></h2><div class="grid gap-2">${S.checks.length ? issues(S.checks) : issues([{ lv: "ok", t: "Data lolos semua pemeriksaan", d: "Tidak ada masalah ditemukan pada voucher maupun foto.", fx: "" }])}</div>
       ${S.bad.length ? `<details class="mt-3 rounded-lg border border-line"><summary class="tap flex cursor-pointer items-center justify-between px-3 text-sm font-medium"><span>${fmt(S.bad.length)} nama foto tidak terbaca</span><span aria-hidden="true" class="text-faint">▾</span></summary><div class="border-t border-line p-3"><p class="text-xs text-muted">Nama foto harus memuat satu nomor voucher 7 angka, mis. <span class="font-mono">4033996</span>, <span class="font-mono">4033996(1)</span>, atau <span class="font-mono">IMG_4033996.jpg</span>. Foto di bawah ini diabaikan sampai namanya diperbaiki.</p><ul class="mt-2 max-h-56 divide-y divide-line overflow-auto rounded-md border border-line text-[13px]">${S.bad.slice(0, 100).map((n) => `<li class="break-all px-2.5 py-1.5 font-mono">${esc(n.trim() === "" ? "(kosong)" : n)}</li>`).join("")}</ul>${S.bad.length > 100 ? `<p class="mt-1 text-xs text-muted">Menampilkan 100 dari ${fmt(S.bad.length)}.</p>` : ""}<button class="btn btn-sm mt-2" data-act="copy-bad">Salin daftar</button></div></details>` : ""}
       <a class="btn btn-primary mt-4" href="#/">Lihat hasil rekonsiliasi</a>` : ""}
